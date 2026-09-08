@@ -1,0 +1,19 @@
+# DevEco build outputs
+build/
+.preview/
+
+# IDE
+.idea/
+*.iml
+local.properties
+
+# Node
+node_modules/
+
+# Secrets
+*.env
+local.secrets.json
+
+# OS
+.DS_Store
+Thumbs.db
