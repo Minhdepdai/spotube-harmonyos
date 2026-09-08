@@ -1,0 +1,10 @@
+{
+  "name": "spotube_harmonyos",
+  "version": "0.1.0",
+  "description": "SpotTube ported to HarmonyOS — Spotify metadata, YouTube audio, native ArkTS",
+  "license": "BSD-4-Clause",
+  "dependencies": {},
+  "devDependencies": {
+    "@ohos/hypium": "1.0.19"
+  }
+}

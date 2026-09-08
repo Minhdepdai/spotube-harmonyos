@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "SpotTube entry module"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "SpotTube — Spotify metadata, YouTube audio"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "SpotTube"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+# Obfuscation is disabled (see build-profile.json5 → buildOptionSet.release).
+#
+# If it is ever enabled, do NOT turn on property obfuscation: the Spotify and
+# Innertube parsers index JSON payloads by string key (adaptiveFormats,
+# itemSectionRenderer, …), and renaming properties would break every one of
+# them silently at runtime.
+
+# -enable-property-obfuscation
+# -enable-toplevel-obfuscation
+# -enable-filename-obfuscation
+# -compact

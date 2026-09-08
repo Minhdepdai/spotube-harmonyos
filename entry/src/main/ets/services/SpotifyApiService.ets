@@ -95,7 +95,7 @@ export class SpotifyApiService {
     return SpotifyApiService.instance;
   }
 
-  private async get<T>(path: string): Promise<T> {
+  private async get<T>(path: string, isRetry: boolean = false): Promise<T> {
     const token = await this.auth.getValidToken();
     const req = http.createHttp();
     try {
@@ -106,10 +106,18 @@ export class SpotifyApiService {
           'Content-Type': 'application/json',
         },
       });
-      if (response.responseCode === 401) {
+
+      // One retry only: refresh once on 401, then surface the failure. Without
+      // this guard a persistently rejected token recurses until the stack dies.
+      if (response.responseCode === 401 && !isRetry) {
         await this.auth.refreshAccessToken();
-        return this.get<T>(path);
+        return this.get<T>(path, true);
       }
+
+      if (response.responseCode >= 400) {
+        throw new Error(`Spotify API ${response.responseCode} on ${path}`);
+      }
+
       return JSON.parse(response.result as string) as T;
     } finally {
       req.destroy();

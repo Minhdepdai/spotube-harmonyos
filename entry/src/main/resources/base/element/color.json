@@ -1,0 +1,12 @@
+{
+  "color": [
+    { "name": "start_window_background", "value": "#121212" },
+    { "name": "spotube_green", "value": "#1DB954" },
+    { "name": "surface", "value": "#121212" },
+    { "name": "surface_elevated", "value": "#181818" },
+    { "name": "surface_card", "value": "#242424" },
+    { "name": "text_primary", "value": "#FFFFFF" },
+    { "name": "text_secondary", "value": "#B3B3B3" },
+    { "name": "divider", "value": "#2A2A2A" }
+  ]
+}

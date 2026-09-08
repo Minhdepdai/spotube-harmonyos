@@ -1,0 +1,38 @@
+{
+  "app": {
+    "signingConfigs": [],
+    "products": [
+      {
+        "name": "default",
+        // Must match an SDK installed via DevEco Studio → SDK Manager.
+        // Target is HarmonyOS API 24; if DevEco rejects the bare number, use
+        // the marketing form it suggests for your installed SDK (e.g. "6.0.0(24)").
+        "compatibleSdkVersion": "24",
+        "targetSdkVersion": "24",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      }
+    ],
+    "buildModeSet": [
+      { "name": "debug" },
+      { "name": "release" }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": ["default"]
+        }
+      ]
+    }
+  ]
+}

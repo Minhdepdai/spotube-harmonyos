@@ -1,18 +1,32 @@
-# DevEco build outputs
+# DevEco / hvigor build outputs
 build/
 .preview/
+.hvigor/
+.cxx/
+*.hap
+*.hsp
+*.app
 
 # IDE
 .idea/
 *.iml
 local.properties
+.vscode/
 
-# Node
+# Dependencies
 node_modules/
+oh_modules/
 
-# Secrets
+# Test output
+.test/
+coverage/
+
+# Secrets — never commit a real Spotify client id or signing material
 *.env
 local.secrets.json
+*.p12
+*.keystore
+material/
 
 # OS
 .DS_Store

@@ -36,6 +36,7 @@ export interface YouTubeStreamInfo {
   mimeType: string;
   bitrate: number;
   itag: number;
+  videoId: string;
 }
 
 export class YouTubeInnertubeService {
@@ -165,6 +166,7 @@ export class YouTubeInnertubeService {
           mimeType: fmt['mimeType'] as string,
           bitrate: fmt['bitrate'] as number,
           itag,
+          videoId,
         };
       }
     }
@@ -181,6 +183,7 @@ export class YouTubeInnertubeService {
       mimeType: best['mimeType'] as string,
       bitrate: best['bitrate'] as number,
       itag: best['itag'] as number,
+      videoId,
     };
   }
 

@@ -1,16 +1,33 @@
 /**
  * Spotify OAuth PKCE flow for HarmonyOS.
- * Complete implementation with PKCE, token refresh, and Keystore persistence.
+ *
+ * PKCE (no client secret) is required here: a mobile app can't keep a secret,
+ * so the authorization code is bound to a per-request verifier instead.
+ *
+ * The verifier and state are persisted rather than held only in memory, so a
+ * `spotube://auth` deep link that arrives after a cold start can still complete
+ * the exchange.
  */
 
 import http from '@ohos.net.http';
 import { PKCEUtils } from '../utils/pkce';
+import { buildQuery, parseQuery } from '../utils/query';
 import { KeystoreService } from './KeystoreService';
 
-export const SPOTIFY_CLIENT_ID = 'YOUR_SPOTIFY_CLIENT_ID';
+const PLACEHOLDER_CLIENT_ID = 'YOUR_SPOTIFY_CLIENT_ID';
+
+/**
+ * Register an app at https://developer.spotify.com/dashboard, add
+ * `spotube://auth` to its redirect URIs, and paste the client id here.
+ * Until then isConfigured() is false and the UI shows setup guidance.
+ */
+export const SPOTIFY_CLIENT_ID = PLACEHOLDER_CLIENT_ID;
 const REDIRECT_URI = 'spotube://auth';
 const TOKEN_ENDPOINT = 'https://accounts.spotify.com/api/token';
 const AUTH_ENDPOINT = 'https://accounts.spotify.com/authorize';
+
+/** Refresh 60s early so a token can't expire mid-request. */
+const REFRESH_MARGIN_MS = 60_000;
 
 export const SPOTIFY_SCOPES = [
   'user-read-playback-state',
@@ -35,13 +52,20 @@ interface TokenResponse {
   expires_in: number;
   token_type: string;
   error?: string;
+  error_description?: string;
 }
 
 export class SpotifyAuthService {
   private static instance: SpotifyAuthService;
   private keystore = KeystoreService.getInstance();
-  private pendingVerifier: string = '';
-  private pendingState: string = '';
+  /** Serialises refreshes — concurrent 401s must not burn the same token twice. */
+  private refreshInFlight: Promise<void> | null = null;
+
+  /**
+   * Set by EntryAbility when the OS delivers a `spotube://auth` deep link to a
+   * process that has no Web component to intercept it. SplashPage drains it.
+   */
+  static pendingCallback: string | null = null;
 
   static getInstance(): SpotifyAuthService {
     if (!SpotifyAuthService.instance) {
@@ -51,71 +75,96 @@ export class SpotifyAuthService {
   }
 
   async buildAuthUrl(): Promise<string> {
-    this.pendingVerifier = PKCEUtils.generateCodeVerifier();
-    this.pendingState = PKCEUtils.generateState();
-    const challenge = await PKCEUtils.generateCodeChallenge(this.pendingVerifier);
+    const verifier = PKCEUtils.generateCodeVerifier();
+    const state = PKCEUtils.generateState();
+    const challenge = await PKCEUtils.generateCodeChallenge(verifier);
+    await this.keystore.savePendingAuth(verifier, state);
 
-    const params = new URLSearchParams({
+    const params = buildQuery({
       client_id: SPOTIFY_CLIENT_ID,
       response_type: 'code',
       redirect_uri: REDIRECT_URI,
       scope: SPOTIFY_SCOPES,
       code_challenge_method: 'S256',
       code_challenge: challenge,
-      state: this.pendingState,
+      state: state,
     });
 
-    return `${AUTH_ENDPOINT}?${params.toString()}`;
+    return `${AUTH_ENDPOINT}?${params}`;
   }
 
   async handleCallback(callbackUrl: string): Promise<void> {
-    const url = new URL(callbackUrl);
-    const code = url.searchParams.get('code');
-    const state = url.searchParams.get('state');
-    const error = url.searchParams.get('error');
+    const query = parseQuery(callbackUrl);
+    const code = query['code'] ?? '';
+    const state = query['state'] ?? '';
+    const error = query['error'] ?? '';
 
     if (error) throw new Error(`Spotify auth error: ${error}`);
-    if (state !== this.pendingState) throw new Error('State mismatch — possible CSRF');
+    if (!state || state !== this.keystore.getPendingState()) {
+      throw new Error('State mismatch — possible CSRF');
+    }
     if (!code) throw new Error('No auth code in callback');
 
     await this.exchangeCode(code);
   }
 
   private async exchangeCode(code: string): Promise<void> {
-    const body = new URLSearchParams({
+    const verifier = this.keystore.getPendingVerifier();
+    if (!verifier) {
+      throw new Error('No pending PKCE verifier — restart sign-in');
+    }
+
+    const body = buildQuery({
       grant_type: 'authorization_code',
-      code,
+      code: code,
       redirect_uri: REDIRECT_URI,
       client_id: SPOTIFY_CLIENT_ID,
-      code_verifier: this.pendingVerifier,
-    }).toString();
+      code_verifier: verifier,
+    });
 
     const data = await this.postToken(body);
     await this.saveTokens(data);
-    this.pendingVerifier = '';
-    this.pendingState = '';
+    await this.keystore.clearPendingAuth();
   }
 
   async refreshAccessToken(): Promise<void> {
+    if (this.refreshInFlight) return this.refreshInFlight;
+
+    this.refreshInFlight = this.doRefresh().finally(() => {
+      this.refreshInFlight = null;
+    });
+    return this.refreshInFlight;
+  }
+
+  private async doRefresh(): Promise<void> {
     const refreshToken = this.keystore.getRefreshToken();
     if (!refreshToken) throw new Error('No refresh token stored');
 
-    const body = new URLSearchParams({
+    const body = buildQuery({
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
       client_id: SPOTIFY_CLIENT_ID,
-    }).toString();
+    });
 
-    const data = await this.postToken(body);
-    await this.saveTokens(data);
+    try {
+      const data = await this.postToken(body);
+      await this.saveTokens(data);
+    } catch (err) {
+      // invalid_grant means the refresh token was revoked or rotated out from
+      // under us. Clear it so the UI drops back to login instead of looping.
+      const message = (err as Error).message;
+      if (message.includes('invalid_grant')) {
+        this.keystore.clearTokens();
+      }
+      throw err;
+    }
   }
 
   async getValidToken(): Promise<string> {
     if (!this.keystore.isAuthenticated()) {
       throw new Error('Not authenticated');
     }
-    // Refresh 60s before expiry
-    if (Date.now() >= this.keystore.getExpiresAt() - 60_000) {
+    if (Date.now() >= this.keystore.getExpiresAt() - REFRESH_MARGIN_MS) {
       await this.refreshAccessToken();
     }
     return this.keystore.getAccessToken();
@@ -123,6 +172,14 @@ export class SpotifyAuthService {
 
   isAuthenticated(): boolean {
     return this.keystore.isAuthenticated();
+  }
+
+  /**
+   * False until a real client id is compiled in. The UI uses this to show setup
+   * guidance instead of surfacing opaque 400s from the token endpoint.
+   */
+  isConfigured(): boolean {
+    return SPOTIFY_CLIENT_ID !== PLACEHOLDER_CLIENT_ID;
   }
 
   logout(): void {
@@ -138,7 +195,9 @@ export class SpotifyAuthService {
         extraData: body,
       });
       const data = JSON.parse(response.result as string) as TokenResponse;
-      if (data.error) throw new Error(`Token error: ${data.error}`);
+      if (response.responseCode >= 400 || data.error) {
+        throw new Error(`Token error: ${data.error ?? response.responseCode}`);
+      }
       return data;
     } finally {
       req.destroy();
@@ -149,6 +208,7 @@ export class SpotifyAuthService {
     const expiresAt = Date.now() + data.expires_in * 1000;
     await this.keystore.saveTokens(
       data.access_token,
+      // Spotify omits refresh_token on refresh; keep the one we already have.
       data.refresh_token ?? this.keystore.getRefreshToken(),
       expiresAt,
     );

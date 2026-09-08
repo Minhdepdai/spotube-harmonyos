@@ -22,12 +22,18 @@
           {
             "entities": ["entity.system.home"],
             "actions": ["action.system.home"]
-          }
-        ],
-        "uris": [
+          },
           {
-            "scheme": "spotube",
-            "host": "auth"
+            // OAuth redirect target. `uris` belongs inside a skill — declaring it
+            // directly on the ability registers nothing and the callback is
+            // never delivered.
+            "actions": ["ohos.want.action.viewData"],
+            "uris": [
+              {
+                "scheme": "spotube",
+                "host": "auth"
+              }
+            ]
           }
         ]
       }

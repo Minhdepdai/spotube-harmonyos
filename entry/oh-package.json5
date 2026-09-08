@@ -1,0 +1,8 @@
+{
+  "name": "entry",
+  "version": "0.1.0",
+  "description": "SpotTube HarmonyOS entry HAP",
+  "main": "",
+  "license": "BSD-4-Clause",
+  "dependencies": {}
+}
