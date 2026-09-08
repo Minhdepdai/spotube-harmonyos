@@ -1,34 +1,47 @@
 /**
  * Spotify OAuth PKCE flow for HarmonyOS.
- * Uses @ohos.net.http for token exchange, Keystore for secure storage.
+ * Complete implementation with PKCE, token refresh, and Keystore persistence.
  */
 
 import http from '@ohos.net.http';
+import { PKCEUtils } from '../utils/pkce';
+import { KeystoreService } from './KeystoreService';
 
-const CLIENT_ID = 'YOUR_SPOTIFY_CLIENT_ID';
+export const SPOTIFY_CLIENT_ID = 'YOUR_SPOTIFY_CLIENT_ID';
 const REDIRECT_URI = 'spotube://auth';
-const SCOPES = [
-  'user-read-playback-state',
-  'user-modify-playback-state',
-  'user-library-read',
-  'playlist-read-private',
-  'streaming',
-].join(' ');
 const TOKEN_ENDPOINT = 'https://accounts.spotify.com/api/token';
 const AUTH_ENDPOINT = 'https://accounts.spotify.com/authorize';
 
+export const SPOTIFY_SCOPES = [
+  'user-read-playback-state',
+  'user-modify-playback-state',
+  'user-read-currently-playing',
+  'user-library-read',
+  'user-library-modify',
+  'user-read-private',
+  'user-read-email',
+  'user-top-read',
+  'user-read-recently-played',
+  'playlist-read-private',
+  'playlist-read-collaborative',
+  'playlist-modify-public',
+  'playlist-modify-private',
+  'streaming',
+].join(' ');
+
 interface TokenResponse {
   access_token: string;
-  refresh_token: string;
+  refresh_token?: string;
   expires_in: number;
   token_type: string;
+  error?: string;
 }
 
 export class SpotifyAuthService {
   private static instance: SpotifyAuthService;
-  private accessToken: string = '';
-  private refreshToken: string = '';
-  private expiresAt: number = 0;
+  private keystore = KeystoreService.getInstance();
+  private pendingVerifier: string = '';
+  private pendingState: string = '';
 
   static getInstance(): SpotifyAuthService {
     if (!SpotifyAuthService.instance) {
@@ -37,72 +50,107 @@ export class SpotifyAuthService {
     return SpotifyAuthService.instance;
   }
 
-  buildAuthUrl(codeChallenge: string, state: string): string {
+  async buildAuthUrl(): Promise<string> {
+    this.pendingVerifier = PKCEUtils.generateCodeVerifier();
+    this.pendingState = PKCEUtils.generateState();
+    const challenge = await PKCEUtils.generateCodeChallenge(this.pendingVerifier);
+
     const params = new URLSearchParams({
-      client_id: CLIENT_ID,
+      client_id: SPOTIFY_CLIENT_ID,
       response_type: 'code',
       redirect_uri: REDIRECT_URI,
-      scope: SCOPES,
+      scope: SPOTIFY_SCOPES,
       code_challenge_method: 'S256',
-      code_challenge: codeChallenge,
-      state,
+      code_challenge: challenge,
+      state: this.pendingState,
     });
+
     return `${AUTH_ENDPOINT}?${params.toString()}`;
   }
 
-  async exchangeCode(code: string, codeVerifier: string): Promise<void> {
+  async handleCallback(callbackUrl: string): Promise<void> {
+    const url = new URL(callbackUrl);
+    const code = url.searchParams.get('code');
+    const state = url.searchParams.get('state');
+    const error = url.searchParams.get('error');
+
+    if (error) throw new Error(`Spotify auth error: ${error}`);
+    if (state !== this.pendingState) throw new Error('State mismatch — possible CSRF');
+    if (!code) throw new Error('No auth code in callback');
+
+    await this.exchangeCode(code);
+  }
+
+  private async exchangeCode(code: string): Promise<void> {
     const body = new URLSearchParams({
       grant_type: 'authorization_code',
       code,
       redirect_uri: REDIRECT_URI,
-      client_id: CLIENT_ID,
-      code_verifier: codeVerifier,
+      client_id: SPOTIFY_CLIENT_ID,
+      code_verifier: this.pendingVerifier,
     }).toString();
 
-    const httpRequest = http.createHttp();
-    const response = await httpRequest.request(TOKEN_ENDPOINT, {
-      method: http.RequestMethod.POST,
-      header: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      extraData: body,
-    });
-
-    const data = JSON.parse(response.result as string) as TokenResponse;
-    this.setTokens(data);
+    const data = await this.postToken(body);
+    await this.saveTokens(data);
+    this.pendingVerifier = '';
+    this.pendingState = '';
   }
 
   async refreshAccessToken(): Promise<void> {
+    const refreshToken = this.keystore.getRefreshToken();
+    if (!refreshToken) throw new Error('No refresh token stored');
+
     const body = new URLSearchParams({
       grant_type: 'refresh_token',
-      refresh_token: this.refreshToken,
-      client_id: CLIENT_ID,
+      refresh_token: refreshToken,
+      client_id: SPOTIFY_CLIENT_ID,
     }).toString();
 
-    const httpRequest = http.createHttp();
-    const response = await httpRequest.request(TOKEN_ENDPOINT, {
-      method: http.RequestMethod.POST,
-      header: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      extraData: body,
-    });
-
-    const data = JSON.parse(response.result as string) as TokenResponse;
-    this.setTokens(data);
+    const data = await this.postToken(body);
+    await this.saveTokens(data);
   }
 
   async getValidToken(): Promise<string> {
-    if (Date.now() >= this.expiresAt - 60000) {
+    if (!this.keystore.isAuthenticated()) {
+      throw new Error('Not authenticated');
+    }
+    // Refresh 60s before expiry
+    if (Date.now() >= this.keystore.getExpiresAt() - 60_000) {
       await this.refreshAccessToken();
     }
-    return this.accessToken;
-  }
-
-  private setTokens(data: TokenResponse): void {
-    this.accessToken = data.access_token;
-    this.refreshToken = data.refresh_token;
-    this.expiresAt = Date.now() + data.expires_in * 1000;
-    // TODO: persist to HarmonyOS Keystore
+    return this.keystore.getAccessToken();
   }
 
   isAuthenticated(): boolean {
-    return this.accessToken.length > 0;
+    return this.keystore.isAuthenticated();
+  }
+
+  logout(): void {
+    this.keystore.clearTokens();
+  }
+
+  private async postToken(body: string): Promise<TokenResponse> {
+    const req = http.createHttp();
+    try {
+      const response = await req.request(TOKEN_ENDPOINT, {
+        method: http.RequestMethod.POST,
+        header: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        extraData: body,
+      });
+      const data = JSON.parse(response.result as string) as TokenResponse;
+      if (data.error) throw new Error(`Token error: ${data.error}`);
+      return data;
+    } finally {
+      req.destroy();
+    }
+  }
+
+  private async saveTokens(data: TokenResponse): Promise<void> {
+    const expiresAt = Date.now() + data.expires_in * 1000;
+    await this.keystore.saveTokens(
+      data.access_token,
+      data.refresh_token ?? this.keystore.getRefreshToken(),
+      expiresAt,
+    );
   }
 }
