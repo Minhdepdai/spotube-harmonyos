@@ -14,7 +14,7 @@ import { PKCEUtils } from '../utils/pkce';
 import { buildQuery, parseQuery } from '../utils/query';
 import { KeystoreService } from './KeystoreService';
 
-const PLACEHOLDER_CLIENT_ID = 'YOUR_SPOTIFY_CLIENT_ID';
+const PLACEHOLDER_CLIENT_ID = 'c8454123e8eb465790cf62a466a5594a';
 
 /**
  * Register an app at https://developer.spotify.com/dashboard, add

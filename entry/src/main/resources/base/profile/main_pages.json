@@ -6,6 +6,8 @@
     "pages/PlayerPage",
     "pages/AlbumPage",
     "pages/ArtistPage",
-    "pages/PlaylistPage"
+    "pages/PlaylistPage",
+    "pages/QueuePage",
+    "pages/SettingsPage"
   ]
 }
