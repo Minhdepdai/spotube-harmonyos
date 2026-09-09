@@ -3,6 +3,8 @@
     "pages/SplashPage",
     "pages/LoginPage",
     "pages/HomePage",
-    "pages/PlayerPage"
+    "pages/PlayerPage",
+    "pages/QueuePage",
+    "pages/SettingsPage"
   ]
 }

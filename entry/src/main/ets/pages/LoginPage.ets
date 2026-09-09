@@ -41,6 +41,14 @@ struct LoginPage {
     this.prepareAuthUrl();
   }
 
+  aboutToDisappear(): void {
+    try {
+      this.controller.destroy();
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, 'WebView destroy failed: %{public}s', (err as Error).message);
+    }
+  }
+
   private async prepareAuthUrl(): Promise<void> {
     try {
       this.authUrl = await this.auth.buildAuthUrl();
@@ -114,7 +122,7 @@ struct LoginPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#121212')
+    .backgroundColor($r('app.color.surface'))
   }
 
   @Builder
@@ -123,14 +131,20 @@ struct LoginPage {
       Text('SpotTube')
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#1DB954')
+        .fontColor($r('app.color.spotube_green'))
 
       Blank()
 
       Text('Cancel')
         .fontSize(14)
-        .fontColor('#B3B3B3')
-        .onClick(() => router.back())
+        .fontColor($r('app.color.text_secondary'))
+        .onClick(() => {
+          if (router.getLength() > 1) {
+            router.back();
+          } else {
+            router.replaceUrl({ url: 'pages/SplashPage' });
+          }
+        })
     }
     .width('100%')
     .padding({ left: 20, right: 20, top: 12, bottom: 12 })
@@ -141,19 +155,19 @@ struct LoginPage {
     Row({ space: 10 }) {
       Text(message)
         .fontSize(12)
-        .fontColor('#FFFFFF')
+        .fontColor($r('app.color.text_primary'))
         .layoutWeight(1)
 
       Text('✕')
         .fontSize(12)
-        .fontColor('#FFFFFF')
+        .fontColor($r('app.color.text_primary'))
         .onClick(() => {
           this.incomingError = '';
         })
     }
     .width('100%')
     .padding({ left: 20, right: 20, top: 10, bottom: 10 })
-    .backgroundColor('#B02A2A')
+    .backgroundColor($r('app.color.error_banner'))
   }
 
   @Builder
@@ -162,17 +176,17 @@ struct LoginPage {
       if (this.buildError) {
         Text('Could not start sign-in')
           .fontSize(16)
-          .fontColor('#FFFFFF')
+          .fontColor($r('app.color.text_primary'))
 
         Text(this.buildError)
           .fontSize(13)
-          .fontColor('#B3B3B3')
+          .fontColor($r('app.color.text_secondary'))
           .textAlign(TextAlign.Center)
           .padding({ left: 32, right: 32 })
 
         Button('Try again')
-          .backgroundColor('#1DB954')
-          .fontColor('#000000')
+          .backgroundColor($r('app.color.spotube_green'))
+          .fontColor($r('app.color.text_inverse'))
           .onClick(() => {
             this.buildError = '';
             this.prepareAuthUrl();
@@ -181,11 +195,11 @@ struct LoginPage {
         LoadingProgress()
           .width(48)
           .height(48)
-          .color('#1DB954')
+          .color($r('app.color.spotube_green'))
 
         Text('Preparing Spotify sign-in…')
           .fontSize(14)
-          .fontColor('#B3B3B3')
+          .fontColor($r('app.color.text_secondary'))
       }
     }
     .layoutWeight(1)
@@ -199,16 +213,16 @@ struct LoginPage {
       LoadingProgress()
         .width(40)
         .height(40)
-        .color('#FFFFFF')
+        .color($r('app.color.text_primary'))
 
       Text(message)
         .fontSize(13)
-        .fontColor('#FFFFFF')
+        .fontColor($r('app.color.text_primary'))
         .margin({ top: 12 })
     }
     .width('100%')
     .height('100%')
     .justifyContent(FlexAlign.Center)
-    .backgroundColor('#CC121212')
+    .backgroundColor($r('app.color.overlay_dim'))
   }
 }

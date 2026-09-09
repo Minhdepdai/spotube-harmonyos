@@ -7,6 +7,9 @@
     { "name": "surface_card", "value": "#242424" },
     { "name": "text_primary", "value": "#FFFFFF" },
     { "name": "text_secondary", "value": "#B3B3B3" },
-    { "name": "divider", "value": "#2A2A2A" }
+    { "name": "divider", "value": "#2A2A2A" },
+    { "name": "error_banner", "value": "#B02A2A" },
+    { "name": "overlay_dim", "value": "#CC121212" },
+    { "name": "text_inverse", "value": "#000000" }
   ]
 }
