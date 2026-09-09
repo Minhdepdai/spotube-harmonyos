@@ -31,3 +31,24 @@ material/
 # OS
 .DS_Store
 Thumbs.db
+
+# Multi-agent workflow
+*.log
+.opencode/
+.zai/
+.env
+*.local
+
+# IDE workspace
+.vscode/
+.idea/
+
+# Build artifacts
+*.hap
+*.app
+build/
+.preview/
+
+# OS files
+.DS_Store
+Thumbs.db
