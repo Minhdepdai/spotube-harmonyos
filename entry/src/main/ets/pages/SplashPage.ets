@@ -20,8 +20,14 @@ struct SplashPage {
   @State private failed: boolean = false;
   private auth = SpotifyAuthService.getInstance();
 
+  private isDestroyed: boolean = false;
+
   aboutToAppear(): void {
     this.bootstrap();
+  }
+
+  aboutToDisappear(): void {
+    this.isDestroyed = true;
   }
 
   private async bootstrap(): Promise<void> {
@@ -39,6 +45,8 @@ struct SplashPage {
       }
     }
 
+    if (this.isDestroyed) return;
+
     if (this.auth.isAuthenticated()) {
       router.replaceUrl({ url: 'pages/HomePage' });
       return;
@@ -46,6 +54,7 @@ struct SplashPage {
 
     this.failed = callbackError.length > 0;
     const params: LoginParams = { error: callbackError };
+    if (this.isDestroyed) return;
     router.replaceUrl({
       url: 'pages/LoginPage',
       params: callbackError ? params : undefined,

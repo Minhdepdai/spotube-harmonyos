@@ -80,7 +80,10 @@ export class PlayerService {
 
   private async ensurePlayer(): Promise<media.AVPlayer> {
     if (!this.player) await this.init();
-    return this.player!;
+    if (!this.player) {
+      throw new Error('Player initialization failed');
+    }
+    return this.player;
   }
 
   private bindEvents(player: media.AVPlayer): void {
@@ -311,6 +314,9 @@ export class PlayerService {
   }
 
   private async startStream(info: YouTubeStreamInfo): Promise<void> {
+    if (!info.url) {
+      throw new Error('Invalid stream URL');
+    }
     const player = await this.ensurePlayer();
     // `url` is only assignable from idle; reset() returns us there.
     if (player.state !== 'idle') {
@@ -349,7 +355,9 @@ export class PlayerService {
 
     if (this.current && !this.retriedCurrent) {
       this.retriedCurrent = true;
-      this.retryCurrent();
+      this.retryCurrent().catch((e: Error) => {
+        hilog.error(DOMAIN, TAG, 'retry failed: %{public}s', e.message);
+      });
       return;
     }
     this.fail(err.message, this.current);

@@ -194,7 +194,10 @@ export class SpotifyAuthService {
         header: { 'Content-Type': 'application/x-www-form-urlencoded' },
         extraData: body,
       });
-      const data = JSON.parse(response.result as string) as TokenResponse;
+      if (!response.result) {
+        throw new Error('Empty response from Spotify');
+      }
+      const data = JSON.parse(response.result) as TokenResponse;
       if (response.responseCode >= 400 || data.error) {
         throw new Error(`Token error: ${data.error ?? response.responseCode}`);
       }
@@ -205,6 +208,9 @@ export class SpotifyAuthService {
   }
 
   private async saveTokens(data: TokenResponse): Promise<void> {
+    if (!data.expires_in || isNaN(data.expires_in)) {
+      throw new Error('Invalid expires_in from Spotify');
+    }
     const expiresAt = Date.now() + data.expires_in * 1000;
     await this.keystore.saveTokens(
       data.access_token,

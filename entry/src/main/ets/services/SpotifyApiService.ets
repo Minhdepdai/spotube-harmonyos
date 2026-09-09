@@ -115,10 +115,13 @@ export class SpotifyApiService {
       }
 
       if (response.responseCode >= 400) {
-        throw new Error(`Spotify API ${response.responseCode} on ${path}`);
+        throw new Error(`Spotify API error ${response.responseCode}`);
       }
 
-      return JSON.parse(response.result as string) as T;
+      if (!response.result) {
+        throw new Error('Empty response from Spotify');
+      }
+      return JSON.parse(response.result) as T;
     } finally {
       req.destroy();
     }

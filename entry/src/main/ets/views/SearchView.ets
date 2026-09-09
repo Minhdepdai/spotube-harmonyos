@@ -42,6 +42,7 @@ export struct SearchView {
   @State private searching: boolean = false;
   @State private searched: boolean = false;
   @State private errorMessage: string = '';
+  @State private loading: boolean = false;
   @State private currentTrackId: string = '';
   @State private isPlaying: boolean = false;
 
@@ -414,14 +415,32 @@ export struct SearchView {
   }
 
   private async playAlbum(albumId: string): Promise<void> {
-    router.pushUrl({ url: 'pages/AlbumPage', params: { albumId } });
+    if (this.loading) return;
+    this.loading = true;
+    try {
+      router.pushUrl({ url: 'pages/AlbumPage', params: { albumId } });
+    } finally {
+      this.loading = false;
+    }
   }
 
   private async playArtist(artistId: string): Promise<void> {
-    router.pushUrl({ url: 'pages/ArtistPage', params: { artistId } });
+    if (this.loading) return;
+    this.loading = true;
+    try {
+      router.pushUrl({ url: 'pages/ArtistPage', params: { artistId } });
+    } finally {
+      this.loading = false;
+    }
   }
 
   private async playPlaylist(playlistId: string): Promise<void> {
-    router.pushUrl({ url: 'pages/PlaylistPage', params: { playlistId } });
+    if (this.loading) return;
+    this.loading = true;
+    try {
+      router.pushUrl({ url: 'pages/PlaylistPage', params: { playlistId } });
+    } finally {
+      this.loading = false;
+    }
   }
 }

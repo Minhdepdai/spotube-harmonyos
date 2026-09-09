@@ -173,22 +173,25 @@ export class YouTubeInnertubeService {
 
     // Fallback: pick highest bitrate audio
     const best = audioFormats
-      .filter(f => f['url'])
+      .filter(f => f['url'] && typeof f['bitrate'] === 'number')
       .sort((a, b) => (b['bitrate'] as number) - (a['bitrate'] as number))[0];
 
-    if (!best) throw new Error(`No usable audio stream for videoId: ${videoId}`);
+    if (!best || !best['url']) {
+      throw new Error(`No usable audio stream for videoId: ${videoId}`);
+    }
 
     return {
       url: best['url'] as string,
-      mimeType: best['mimeType'] as string,
-      bitrate: best['bitrate'] as number,
-      itag: best['itag'] as number,
+      mimeType: (best['mimeType'] as string) ?? 'audio/mpeg',
+      bitrate: (best['bitrate'] as number) ?? 128000,
+      itag: (best['itag'] as number) ?? 140,
       videoId,
     };
   }
 
   private parseDurationText(text: string): number {
     const parts = text.split(':').map(Number);
+    if (parts.some(isNaN)) return 0;
     if (parts.length === 2) return parts[0] * 60 + parts[1];
     if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
     return 0;
