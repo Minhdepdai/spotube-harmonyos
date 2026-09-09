@@ -7,8 +7,8 @@
         // Must match an SDK installed via DevEco Studio → SDK Manager.
         // Target is HarmonyOS API 24; if DevEco rejects the bare number, use
         // the marketing form it suggests for your installed SDK (e.g. "6.0.0(24)").
-        "compatibleSdkVersion": "24",
-        "targetSdkVersion": "24",
+        "compatibleSdkVersion": "6.1.1(24)",
+        "targetSdkVersion": "6.1.1(24)",
         "runtimeOS": "HarmonyOS",
         "buildOption": {
           "strictMode": {

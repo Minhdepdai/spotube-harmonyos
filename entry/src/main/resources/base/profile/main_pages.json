@@ -3,6 +3,9 @@
     "pages/SplashPage",
     "pages/LoginPage",
     "pages/HomePage",
-    "pages/PlayerPage"
+    "pages/PlayerPage",
+    "pages/AlbumPage",
+    "pages/ArtistPage",
+    "pages/PlaylistPage"
   ]
 }

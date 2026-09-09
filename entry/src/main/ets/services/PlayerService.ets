@@ -166,6 +166,19 @@ export class PlayerService {
     if (wasEmpty) this.loadAt(0);
   }
 
+  setQueue(tracks: PlaybackTrack[], index: number): void {
+    if (tracks.length === 0) {
+      this.stop();
+      this.queue = [];
+      this.index = -1;
+    } else {
+      this.queue = [...tracks];
+      this.index = Math.max(0, Math.min(index, tracks.length - 1));
+    }
+    this.lastPrefetchedIndex = -1;
+    this.emitQueue();
+  }
+
   /** Jump to an arbitrary position in the current queue. */
   async playIndex(index: number): Promise<void> {
     await this.loadAt(index);
@@ -404,6 +417,23 @@ export class PlayerService {
   get current(): PlaybackTrack | null { return this.index >= 0 ? this.queue[this.index] : null; }
   get currentIndex(): number { return this.index; }
   get currentQueue(): PlaybackTrack[] { return [...this.queue]; }
+
+  getState(): PlayerState { return this._state; }
+  getCurrentTrack(): PlaybackTrack | null { return this.current; }
+  getPosition(): number { return this._positionMs; }
+  getDuration(): number { return this._durationMs; }
+
+  pause(): void {
+    this.player?.pause().catch((err: BusinessError) => this.handleAvError(err));
+  }
+
+  resume(): void {
+    if (this._state === PlayerState.PAUSED || this._state === PlayerState.COMPLETED) {
+      this.player?.play().catch((err: BusinessError) => this.handleAvError(err));
+    } else if (this._state === PlayerState.IDLE && this.index >= 0) {
+      this.loadAt(this.index);
+    }
+  }
 
   onStateChange(cb: (state: PlayerState) => void): Unsubscribe {
     return this.subscribe(this.stateListeners, cb);

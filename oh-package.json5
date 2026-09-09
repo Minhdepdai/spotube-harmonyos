@@ -1,4 +1,5 @@
 {
+  "modelVersion": "5.0.0",
   "name": "spotube_harmonyos",
   "version": "0.1.0",
   "description": "SpotTube ported to HarmonyOS — Spotify metadata, YouTube audio, native ArkTS",

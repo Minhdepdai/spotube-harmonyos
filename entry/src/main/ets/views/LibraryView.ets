@@ -5,6 +5,7 @@
  * flipping between tabs doesn't re-hit the API unless the user pulls to refresh.
  */
 
+import router from '@ohos.router';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   SpotifyAlbumSimple,
@@ -404,32 +405,14 @@ export struct LibraryView {
   }
 
   private async playAlbum(albumId: string): Promise<void> {
-    try {
-      const album = await this.api.getAlbum(albumId);
-      const tracks = toPlaybackTracks(album.tracks.items);
-      if (tracks.length > 0) this.player.playQueue(tracks, 0);
-    } catch (err) {
-      hilog.error(DOMAIN, TAG, 'album load failed: %{public}s', (err as Error).message);
-    }
+    router.pushUrl({ url: 'pages/AlbumPage', params: { albumId } });
   }
 
   private async playArtist(artistId: string): Promise<void> {
-    try {
-      const result = await this.api.getArtistTopTracks(artistId);
-      const tracks = toPlaybackTracks(result.tracks);
-      if (tracks.length > 0) this.player.playQueue(tracks, 0);
-    } catch (err) {
-      hilog.error(DOMAIN, TAG, 'artist load failed: %{public}s', (err as Error).message);
-    }
+    router.pushUrl({ url: 'pages/ArtistPage', params: { artistId } });
   }
 
   private async playPlaylist(playlistId: string): Promise<void> {
-    try {
-      const page = await this.api.getPlaylistTracks(playlistId, PAGE_SIZE, 0);
-      const tracks = unwrapTracks(page.items);
-      if (tracks.length > 0) this.player.playQueue(tracks, 0);
-    } catch (err) {
-      hilog.error(DOMAIN, TAG, 'playlist load failed: %{public}s', (err as Error).message);
-    }
+    router.pushUrl({ url: 'pages/PlaylistPage', params: { playlistId } });
   }
 }

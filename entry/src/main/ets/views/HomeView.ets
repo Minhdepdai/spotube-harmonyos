@@ -5,6 +5,7 @@
  * casualty of a fresh account) leaves the rest of the page usable.
  */
 
+import router from '@ohos.router';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { PlaybackTrack, toPlaybackTracks, unwrapTracks } from '../models/PlaybackTrack';
 import { SpotifyApiService } from '../services/SpotifyApiService';
@@ -291,8 +292,10 @@ export struct HomeView {
   }
 
   private openAlbum(albumId: string): void {
-    // Album detail is not built yet — queue the album's tracks for now.
-    this.loadAlbumAsQueue(albumId);
+    router.pushUrl({
+      url: 'pages/AlbumPage',
+      params: { albumId }
+    });
   }
 
   private async loadAlbumAsQueue(albumId: string): Promise<void> {

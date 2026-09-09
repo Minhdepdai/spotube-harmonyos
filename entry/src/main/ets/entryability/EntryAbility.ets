@@ -21,14 +21,31 @@ const REDIRECT_PREFIX = 'spotube://auth';
 
 export default class EntryAbility extends UIAbility {
   async onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): Promise<void> {
-    hilog.info(DOMAIN, TAG, 'onCreate');
+    hilog.info(DOMAIN, TAG, 'onCreate - initializing services');
 
-    // Both stores are read synchronously later (token checks on the UI thread),
-    // so they must be loaded into memory before any page renders.
-    await KeystoreService.getInstance().init(this.context);
-    await CacheService.getInstance().init(this.context);
+    try {
+      await KeystoreService.getInstance().init(this.context);
+      hilog.info(DOMAIN, TAG, 'KeystoreService initialized');
+    } catch (err) {
+      hilog.error(DOMAIN, TAG, 'KeystoreService init failed: %{public}s', (err as Error).message);
+    }
+
+    try {
+      await CacheService.getInstance().init(this.context);
+      hilog.info(DOMAIN, TAG, 'CacheService initialized');
+    } catch (err) {
+      hilog.error(DOMAIN, TAG, 'CacheService init failed: %{public}s', (err as Error).message);
+    }
+
+    try {
+      await PlayerService.getInstance().init();
+      hilog.info(DOMAIN, TAG, 'PlayerService initialized');
+    } catch (err) {
+      hilog.error(DOMAIN, TAG, 'PlayerService init failed: %{public}s', (err as Error).message);
+    }
 
     this.captureAuthCallback(want);
+    hilog.info(DOMAIN, TAG, 'onCreate complete');
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {

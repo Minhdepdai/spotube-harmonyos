@@ -5,18 +5,23 @@
  * in-memory mirror is kept so the getters stay synchronous for the UI, while
  * every write goes to disk as well and survives a process restart.
  *
- * TODO(security): wrap the values in a HUKS-generated AES-256-GCM key before
- * persisting. The sandbox makes this a hardening step rather than a hole, but
- * a rooted device reads preferences directly.
+ * Tokens are encrypted with HUKS (AES-256-GCM) before persisting. The sandbox
+ * already protects preferences.db, but HUKS hardens against rooted devices
+ * that can read the file directly.
  */
 
 import preferences from '@ohos.data.preferences';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { HuksService } from './HuksService';
 
 const STORE_NAME = 'spotube_auth';
+const TAG = 'KeystoreService';
+const DOMAIN = 0x0000;
 
 const K_ACCESS_TOKEN = 'access_token';
 const K_REFRESH_TOKEN = 'refresh_token';
 const K_EXPIRES_AT = 'expires_at';
+const K_ENCRYPTED_TOKENS = 'encrypted_tokens';
 const K_PENDING_VERIFIER = 'pending_verifier';
 const K_PENDING_STATE = 'pending_state';
 
@@ -24,6 +29,7 @@ export class KeystoreService {
   private static instance: KeystoreService;
   private store: preferences.Preferences | null = null;
   private memory: Record<string, string> = {};
+  private huks = HuksService.getInstance();
 
   static getInstance(): KeystoreService {
     if (!KeystoreService.instance) {
@@ -35,16 +41,38 @@ export class KeystoreService {
   /** Must be called from EntryAbility.onCreate before any token access. */
   async init(context: Context): Promise<void> {
     this.store = await preferences.getPreferences(context, STORE_NAME);
-    this.memory[K_ACCESS_TOKEN] = await this.store.get(K_ACCESS_TOKEN, '') as string;
-    this.memory[K_REFRESH_TOKEN] = await this.store.get(K_REFRESH_TOKEN, '') as string;
+
+    const encrypted = await this.store.get(K_ENCRYPTED_TOKENS, '') as string;
+    if (encrypted) {
+      try {
+        const decrypted = await this.huks.decrypt(encrypted);
+        const tokens = JSON.parse(decrypted) as { accessToken: string; refreshToken: string };
+        this.memory[K_ACCESS_TOKEN] = tokens.accessToken;
+        this.memory[K_REFRESH_TOKEN] = tokens.refreshToken;
+      } catch (err) {
+        hilog.warn(DOMAIN, TAG, 'HUKS decrypt failed, trying plaintext: %{public}s', (err as Error).message);
+        this.memory[K_ACCESS_TOKEN] = await this.store.get(K_ACCESS_TOKEN, '') as string;
+        this.memory[K_REFRESH_TOKEN] = await this.store.get(K_REFRESH_TOKEN, '') as string;
+      }
+    } else {
+      this.memory[K_ACCESS_TOKEN] = await this.store.get(K_ACCESS_TOKEN, '') as string;
+      this.memory[K_REFRESH_TOKEN] = await this.store.get(K_REFRESH_TOKEN, '') as string;
+    }
+
     this.memory[K_EXPIRES_AT] = await this.store.get(K_EXPIRES_AT, '0') as string;
     this.memory[K_PENDING_VERIFIER] = await this.store.get(K_PENDING_VERIFIER, '') as string;
     this.memory[K_PENDING_STATE] = await this.store.get(K_PENDING_STATE, '') as string;
   }
 
   async saveTokens(accessToken: string, refreshToken: string, expiresAt: number): Promise<void> {
-    await this.write(K_ACCESS_TOKEN, accessToken);
-    await this.write(K_REFRESH_TOKEN, refreshToken);
+    try {
+      const encrypted = await this.huks.encrypt(JSON.stringify({ accessToken, refreshToken }));
+      await this.write(K_ENCRYPTED_TOKENS, encrypted);
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, 'HUKS encrypt failed, storing plaintext: %{public}s', (err as Error).message);
+      await this.write(K_ACCESS_TOKEN, accessToken);
+      await this.write(K_REFRESH_TOKEN, refreshToken);
+    }
     await this.write(K_EXPIRES_AT, expiresAt.toString());
   }
 
@@ -105,6 +133,7 @@ export class KeystoreService {
     await this.store.delete(K_ACCESS_TOKEN);
     await this.store.delete(K_REFRESH_TOKEN);
     await this.store.delete(K_EXPIRES_AT);
+    await this.store.delete(K_ENCRYPTED_TOKENS);
     await this.store.delete(K_PENDING_VERIFIER);
     await this.store.delete(K_PENDING_STATE);
     await this.store.flush();

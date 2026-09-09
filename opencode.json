@@ -1,0 +1,47 @@
+﻿{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "custom-router/xkiroreal/deepseek/deepseek-v4-pro",
+  "small_model": "custom-router/tokenrouterfree/z-ai/glm-5.3-free",
+  "provider": {
+    "custom-router": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Custom AI Router",
+      "options": {
+        "baseURL": "http://47.130.244.126:20128/v1",
+        "apiKey": "sk-fa4e93be9f46169d-3846ee-c30977c0"
+      },
+      "models": {
+        "xviro/claude-opus-5": {
+          "name": "Claude Opus 5",
+          "limit": { "context": 200000, "output": 8192 },
+          "reasoning": true
+        },
+        "xviro/gpt-5.6-luna": {
+          "name": "Codex GPT 5.6 Luna",
+          "limit": { "context": 128000, "output": 4096 }
+        },
+        "gc/grok-4.6": {
+          "name": "Grok 4.6",
+          "limit": { "context": 128000, "output": 4096 }
+        },
+        "antigravity/gemini-3.8-flash-tiered": {
+          "name": "Gemini 3.8 Flash",
+          "limit": { "context": 1000000, "output": 8192 }
+        },
+        "tokenrouterfree/z-ai/glm-5.3-free": {
+          "name": "GLM 5.3 Free",
+          "limit": { "context": 128000, "output": 4096 }
+        },
+        "xkiroreal/deepseek/deepseek-v4-flash": {
+          "name": "DeepSeek V4 Flash",
+          "limit": { "context": 64000, "output": 8192 }
+        },
+        "xkiroreal/deepseek/deepseek-v4-pro": {
+          "name": "DeepSeek V4 Pro",
+          "limit": { "context": 64000, "output": 8192 },
+          "reasoning": true
+        }
+      }
+    }
+  }
+}

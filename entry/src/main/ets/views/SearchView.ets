@@ -6,6 +6,7 @@
  * short pages that all need their own "see more" handling.
  */
 
+import router from '@ohos.router';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   SpotifyAlbumSimple,
@@ -413,36 +414,14 @@ export struct SearchView {
   }
 
   private async playAlbum(albumId: string): Promise<void> {
-    try {
-      const album = await this.api.getAlbum(albumId);
-      const tracks = toPlaybackTracks(album.tracks.items);
-      if (tracks.length > 0) this.player.playQueue(tracks, 0);
-    } catch (err) {
-      this.errorMessage = (err as Error).message;
-      hilog.error(DOMAIN, TAG, 'album load failed: %{public}s', this.errorMessage);
-    }
+    router.pushUrl({ url: 'pages/AlbumPage', params: { albumId } });
   }
 
   private async playArtist(artistId: string): Promise<void> {
-    try {
-      const result = await this.api.getArtistTopTracks(artistId);
-      const tracks = toPlaybackTracks(result.tracks);
-      if (tracks.length > 0) this.player.playQueue(tracks, 0);
-    } catch (err) {
-      this.errorMessage = (err as Error).message;
-      hilog.error(DOMAIN, TAG, 'artist load failed: %{public}s', this.errorMessage);
-    }
+    router.pushUrl({ url: 'pages/ArtistPage', params: { artistId } });
   }
 
   private async playPlaylist(playlistId: string): Promise<void> {
-    try {
-      const page = await this.api.getPlaylistTracks(playlistId, 50, 0);
-      // Playlist items can hold null tracks where a song was pulled.
-      const tracks = unwrapTracks(page.items);
-      if (tracks.length > 0) this.player.playQueue(tracks, 0);
-    } catch (err) {
-      this.errorMessage = (err as Error).message;
-      hilog.error(DOMAIN, TAG, 'playlist load failed: %{public}s', this.errorMessage);
-    }
+    router.pushUrl({ url: 'pages/PlaylistPage', params: { playlistId } });
   }
 }
