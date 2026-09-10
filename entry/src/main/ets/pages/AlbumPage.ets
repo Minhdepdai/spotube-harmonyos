@@ -6,7 +6,7 @@
 
 import router from '@ohos.router';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { SpotifyApiService, SpotifyAlbumSimple, SpotifyTrack } from '../services/SpotifyApiService';
+import { SpotifyApiService, SpotifyAlbumFull, SpotifyTrack } from '../services/SpotifyApiService';
 import { PlaybackTrack, toPlaybackTracks } from '../models/PlaybackTrack';
 import { PlayerService } from '../services/PlayerService';
 import { TrackCard } from '../components/TrackCard';
@@ -18,7 +18,7 @@ const DOMAIN = 0x0000;
 @Entry
 @Component
 struct AlbumPage {
-  @State private album: SpotifyAlbumSimple | null = null;
+  @State private album: SpotifyAlbumFull | null = null;
   @State private tracks: PlaybackTrack[] = [];
   @State private loading: boolean = true;
   @State private errorMessage: string = '';

@@ -22,6 +22,14 @@ interface InnertubeContext {
   client: InnertubeClientContext;
 }
 
+interface InnertubeSearchBody {
+  query: string;
+}
+
+interface InnertubePlayerBody {
+  videoId: string;
+}
+
 const ANDROID_CONTEXT: InnertubeContext = {
   client: {
     clientName: 'ANDROID',
@@ -32,7 +40,21 @@ const ANDROID_CONTEXT: InnertubeContext = {
   },
 };
 
-const PREFERRED_ITAGS: number[] = [251, 140, 250, 249];
+const PREFERRED_ITAGS: number[] = [251, 250, 140, 249];
+
+/**
+ * JSON.parse yields `object` in ArkTS, and direct `object → string/number`
+ * casts are rejected. These helpers narrow via `typeof` instead.
+ */
+type JsonValue = string | number | boolean | object | null;
+
+function asString(value: JsonValue | undefined): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+function asNumber(value: JsonValue | undefined): number | undefined {
+  return typeof value === 'number' ? value : undefined;
+}
 
 export interface YouTubeSearchResult {
   videoId: string;
@@ -46,14 +68,6 @@ export interface YouTubeStreamInfo {
   mimeType: string;
   bitrate: number;
   itag: number;
-  videoId: string;
-}
-
-interface InnertubeSearchBody {
-  query: string;
-}
-
-interface InnertubePlayerBody {
   videoId: string;
 }
 
@@ -80,7 +94,7 @@ export class YouTubeInnertubeService {
         },
         extraData: JSON.stringify({ context: ANDROID_CONTEXT, query: body.query }),
       });
-      if (!response.result) {
+      if (!response.result || typeof response.result !== 'string') {
         throw new Error('Empty response from YouTube');
       }
       return JSON.parse(response.result) as Record<string, object>;
@@ -102,7 +116,7 @@ export class YouTubeInnertubeService {
         },
         extraData: JSON.stringify({ context: ANDROID_CONTEXT, videoId: body.videoId }),
       });
-      if (!response.result) {
+      if (!response.result || typeof response.result !== 'string') {
         throw new Error('Empty response from YouTube');
       }
       return JSON.parse(response.result) as Record<string, object>;
@@ -124,12 +138,12 @@ export class YouTubeInnertubeService {
       throw new Error(`No YouTube results for: ${query}`);
     }
 
-    const topicMatch = results.find(r =>
+    const topicMatch = results.find((r: YouTubeSearchResult) =>
       r.channelName.includes('- Topic') && durationMatch(durationMs, r.durationSec)
     );
     if (topicMatch) return topicMatch.videoId;
 
-    const durationBest = results.find(r => durationMatch(durationMs, r.durationSec));
+    const durationBest = results.find((r: YouTubeSearchResult) => durationMatch(durationMs, r.durationSec));
     return (durationBest ?? results[0]).videoId;
   }
 
@@ -152,56 +166,55 @@ export class YouTubeInnertubeService {
       const sectionList = contents['sectionListRenderer'] as Record<string, object> | undefined;
       if (!sectionList) return results;
 
-      const sections = sectionList['contents'] as unknown[] | undefined;
+      const sections = sectionList['contents'] as object[] | undefined;
       if (!sections) return results;
 
       for (const section of sections) {
-        const sectionObj = section as Record<string, object> | undefined;
+        const sectionObj = section as Record<string, object>;
         if (!sectionObj) continue;
 
         const itemSection = sectionObj['itemSectionRenderer'] as Record<string, object> | undefined;
         if (!itemSection) continue;
 
-        const items = itemSection['contents'] as unknown[] | undefined;
+        const items = itemSection['contents'] as object[] | undefined;
         if (!items) continue;
 
         for (const item of items) {
-          const itemObj = item as Record<string, object> | undefined;
+          const itemObj = item as Record<string, object>;
           if (!itemObj) continue;
 
           const vr = itemObj['videoRenderer'] as Record<string, object> | undefined;
           if (!vr) continue;
 
-          const videoId = vr['videoId'] as string | undefined;
+          const videoId = asString(vr['videoId']);
           if (!videoId) continue;
 
           const titleObj = vr['title'] as Record<string, object> | undefined;
           if (!titleObj) continue;
 
-          const titleRuns = titleObj['runs'] as unknown[] | undefined;
+          const titleRuns = titleObj['runs'] as object[] | undefined;
           if (!titleRuns || titleRuns.length === 0) continue;
 
-          const titleRun = titleRuns[0] as Record<string, object> | undefined;
-          const title = titleRun?.['text'] as string | undefined;
+          const titleRun = titleRuns[0] as Record<string, object>;
+          const title = asString(titleRun['text']);
           if (!title) continue;
 
           const ownerText = vr['ownerText'] as Record<string, object> | undefined;
-          const ownerRuns = ownerText?.['runs'] as unknown[] | undefined;
+          const ownerRuns = ownerText?.['runs'] as object[] | undefined;
           let channelName = '';
           if (ownerRuns && ownerRuns.length > 0) {
-            const ownerRun = ownerRuns[0] as Record<string, object> | undefined;
-            channelName = ownerRun?.['text'] as string ?? '';
+            const ownerRun = ownerRuns[0] as Record<string, object>;
+            channelName = asString(ownerRun['text']) ?? '';
           }
 
           const lengthTextObj = vr['lengthText'] as Record<string, object> | undefined;
-          const lengthText = lengthTextObj?.['simpleText'] as string ?? '0:00';
+          const lengthText = asString(lengthTextObj?.['simpleText']) ?? '0:00';
           const durationSec = this.parseDurationText(lengthText);
 
           results.push({ videoId: videoId, title: title, channelName: channelName, durationSec: durationSec });
         }
       }
     } catch (_) {
-      // Innertube structure changes — return empty, caller handles
     }
     return results;
   }
@@ -212,16 +225,16 @@ export class YouTubeInnertubeService {
       throw new Error(`No streamingData for videoId: ${videoId}`);
     }
 
-    const adaptiveFormats = streamingData['adaptiveFormats'] as unknown[] | undefined;
+    const adaptiveFormats = streamingData['adaptiveFormats'] as object[] | undefined;
     if (!adaptiveFormats || adaptiveFormats.length === 0) {
       throw new Error(`No adaptiveFormats for videoId: ${videoId}`);
     }
 
     const audioFormats: Record<string, object>[] = [];
     for (const f of adaptiveFormats) {
-      const fmt = f as Record<string, object> | undefined;
+      const fmt = f as Record<string, object>;
       if (!fmt) continue;
-      const mimeType = fmt['mimeType'] as string | undefined;
+      const mimeType = asString(fmt['mimeType']);
       if (mimeType && mimeType.startsWith('audio/')) {
         audioFormats.push(fmt);
       }
@@ -229,13 +242,13 @@ export class YouTubeInnertubeService {
 
     for (const itag of PREFERRED_ITAGS) {
       for (const fmt of audioFormats) {
-        const fmtItag = fmt['itag'] as number | undefined;
-        const fmtUrl = fmt['url'] as string | undefined;
+        const fmtItag = asNumber(fmt['itag']);
+        const fmtUrl = asString(fmt['url']);
         if (fmtItag === itag && fmtUrl) {
           return {
             url: fmtUrl,
-            mimeType: (fmt['mimeType'] as string) ?? 'audio/mpeg',
-            bitrate: (fmt['bitrate'] as number) ?? 128000,
+            mimeType: asString(fmt['mimeType']) ?? 'audio/mpeg',
+            bitrate: asNumber(fmt['bitrate']) ?? 128000,
             itag: itag,
             videoId: videoId,
           };
@@ -246,8 +259,8 @@ export class YouTubeInnertubeService {
     let best: Record<string, object> | undefined;
     let bestBitrate = 0;
     for (const fmt of audioFormats) {
-      const fmtUrl = fmt['url'] as string | undefined;
-      const fmtBitrate = fmt['bitrate'] as number | undefined;
+      const fmtUrl = asString(fmt['url']);
+      const fmtBitrate = asNumber(fmt['bitrate']);
       if (fmtUrl && fmtBitrate && fmtBitrate > bestBitrate) {
         best = fmt;
         bestBitrate = fmtBitrate;
@@ -259,10 +272,10 @@ export class YouTubeInnertubeService {
     }
 
     return {
-      url: (best['url'] as string) ?? '',
-      mimeType: (best['mimeType'] as string) ?? 'audio/mpeg',
-      bitrate: (best['bitrate'] as number) ?? 128000,
-      itag: (best['itag'] as number) ?? 140,
+      url: asString(best['url']) ?? '',
+      mimeType: asString(best['mimeType']) ?? 'audio/mpeg',
+      bitrate: asNumber(best['bitrate']) ?? 128000,
+      itag: asNumber(best['itag']) ?? 140,
       videoId: videoId,
     };
   }

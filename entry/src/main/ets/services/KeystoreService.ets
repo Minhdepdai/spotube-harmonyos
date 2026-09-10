@@ -25,6 +25,11 @@ const K_ENCRYPTED_TOKENS = 'encrypted_tokens';
 const K_PENDING_VERIFIER = 'pending_verifier';
 const K_PENDING_STATE = 'pending_state';
 
+interface StoredTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
 export class KeystoreService {
   private static instance: KeystoreService;
   private store: preferences.Preferences | null = null;
@@ -46,7 +51,7 @@ export class KeystoreService {
       if (encrypted) {
         try {
           const decrypted = await this.huks.decrypt(encrypted);
-          const tokens = JSON.parse(decrypted) as { accessToken: string; refreshToken: string };
+          const tokens = JSON.parse(decrypted) as StoredTokens;
           this.memory[K_ACCESS_TOKEN] = tokens.accessToken;
           this.memory[K_REFRESH_TOKEN] = tokens.refreshToken;
         } catch (err) {

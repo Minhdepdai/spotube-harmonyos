@@ -20,7 +20,7 @@ struct NavItem {
   @Prop glyph: string = '';
   @Prop label: string = '';
   @Prop active: boolean = false;
-  @Event onSelect: () => void;
+  onSelect: () => void = () => {};
 
   build() {
     Column({ space: 3 }) {
@@ -50,7 +50,7 @@ struct HomePage {
     Column() {
       this.topBar()
 
-      Tabs({ barPosition: BarPosition.End, index: this.tabIndex }) {
+      Tabs({ barPosition: BarPosition.End, index: this.selectedTab }) {
         TabContent() {
           HomeView()
         }
@@ -82,20 +82,20 @@ struct HomePage {
         NavItem({
           glyph: '⌂',
           label: 'Home',
-          active: this.tabIndex === 0,
-          onSelect: () => { this.tabIndex = 0; },
+          active: this.selectedTab === 0,
+          onSelect: () => { this.selectedTab = 0; },
         })
         NavItem({
           glyph: '⌕',
           label: 'Search',
-          active: this.tabIndex === 1,
-          onSelect: () => { this.tabIndex = 1; },
+          active: this.selectedTab === 1,
+          onSelect: () => { this.selectedTab = 1; },
         })
         NavItem({
           glyph: '♫',
           label: 'Library',
-          active: this.tabIndex === 2,
-          onSelect: () => { this.tabIndex = 2; },
+          active: this.selectedTab === 2,
+          onSelect: () => { this.selectedTab = 2; },
         })
       }
       .width('100%')

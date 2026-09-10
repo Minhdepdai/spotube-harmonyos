@@ -97,7 +97,7 @@ struct LoginPage {
             .onLoadIntercept((event) => this.onLoadIntercept(event))
 
           if (this.busy) {
-            this.overlay('Finishing sign-in…')
+            this.overlayBuilder('Finishing sign-in…')
           }
         }
         .layoutWeight(1)
@@ -125,7 +125,7 @@ struct LoginPage {
         .fontSize(14)
         .fontColor($r('app.color.text_secondary'))
         .onClick(() => {
-          if (router.getLength() > 1) {
+          if (parseInt(router.getLength(), 10) > 1) {
             router.back();
           } else {
             router.replaceUrl({ url: 'pages/SplashPage' });

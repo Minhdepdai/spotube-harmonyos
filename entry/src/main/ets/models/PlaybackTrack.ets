@@ -6,7 +6,7 @@
  * dependency on the Web API response structure.
  */
 
-import { SpotifyImage, SpotifyTrack } from '../services/SpotifyApiService';
+import { SpotifyArtistSimple, SpotifyImage, SpotifyTrack } from '../services/SpotifyApiService';
 
 export interface PlaybackTrack {
   id: string;
@@ -29,7 +29,7 @@ export function toPlaybackTrack(track: SpotifyTrack, imageWidth: number = 300): 
   return {
     id: track.id,
     name: track.name,
-    artistName: track.artists.map((a: { name: string }) => a.name).join(', '),
+    artistName: track.artists.map((a: SpotifyArtistSimple) => a.name).join(', '),
     albumName: track.album?.name ?? '',
     durationMs: track.duration_ms,
     imageUrl: pickImage(track.album?.images, imageWidth),
@@ -46,8 +46,12 @@ interface WrappedTrack {
 }
 
 export function unwrapTracks(items: WrappedTrack[], imageWidth: number = 300): PlaybackTrack[] {
-  return items
-    .map((item: WrappedTrack) => item?.track)
-    .filter((track: SpotifyTrack | null | undefined): track is SpotifyTrack => !!track && !!track.id)
-    .map((track: SpotifyTrack) => toPlaybackTrack(track, imageWidth));
+  const result: PlaybackTrack[] = [];
+  for (const item of items) {
+    const track = item?.track;
+    if (track && track.id) {
+      result.push(toPlaybackTrack(track, imageWidth));
+    }
+  }
+  return result;
 }

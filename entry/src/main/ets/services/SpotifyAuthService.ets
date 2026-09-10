@@ -84,15 +84,14 @@ export class SpotifyAuthService {
     await this.keystore.savePendingVerifier(verifier);
     await this.keystore.savePendingState(state);
 
-    const params: Record<string, string> = {
-      client_id: SPOTIFY_CLIENT_ID,
-      response_type: 'code',
-      redirect_uri: REDIRECT_URI,
-      scope: SCOPE,
-      code_challenge_method: 'S256',
-      code_challenge: challenge,
-      state: state,
-    };
+    const params: Record<string, string> = {};
+    params['client_id'] = SPOTIFY_CLIENT_ID;
+    params['response_type'] = 'code';
+    params['redirect_uri'] = REDIRECT_URI;
+    params['scope'] = SCOPE;
+    params['code_challenge_method'] = 'S256';
+    params['code_challenge'] = challenge;
+    params['state'] = state;
 
     return `${AUTH_URL}?${buildQuery(params)}`;
   }
@@ -140,23 +139,21 @@ export class SpotifyAuthService {
   }
 
   private async exchangeCode(code: string, verifier: string): Promise<TokenResponse> {
-    const body = buildQuery({
-      grant_type: 'authorization_code',
-      code: code,
-      redirect_uri: REDIRECT_URI,
-      client_id: SPOTIFY_CLIENT_ID,
-      code_verifier: verifier,
-    });
-    return this.postToken(body);
+    const params: Record<string, string> = {};
+    params['grant_type'] = 'authorization_code';
+    params['code'] = code;
+    params['redirect_uri'] = REDIRECT_URI;
+    params['client_id'] = SPOTIFY_CLIENT_ID;
+    params['code_verifier'] = verifier;
+    return this.postToken(buildQuery(params));
   }
 
   private async exchangeRefreshToken(refreshToken: string): Promise<TokenResponse> {
-    const body = buildQuery({
-      grant_type: 'refresh_token',
-      refresh_token: refreshToken,
-      client_id: SPOTIFY_CLIENT_ID,
-    });
-    return this.postToken(body);
+    const params: Record<string, string> = {};
+    params['grant_type'] = 'refresh_token';
+    params['refresh_token'] = refreshToken;
+    params['client_id'] = SPOTIFY_CLIENT_ID;
+    return this.postToken(buildQuery(params));
   }
 
   private async postToken(body: string): Promise<TokenResponse> {

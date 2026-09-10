@@ -30,11 +30,15 @@ export interface SpotifyAlbumSimple {
   artists: SpotifyArtistSimple[];
 }
 
+export interface SpotifyFollowers {
+  total: number;
+}
+
 export interface SpotifyArtist {
   id: string;
   name: string;
   images: SpotifyImage[];
-  followers: { total: number };
+  followers: SpotifyFollowers;
   genres: string[];
   popularity: number;
 }
@@ -51,13 +55,23 @@ export interface SpotifyTrack {
   is_local: boolean;
 }
 
+export interface SpotifyPlaylistOwner {
+  display_name: string;
+}
+
+export interface SpotifyPlaylistTrackRef {
+  total: number;
+  items: PlaylistTrackItem[];
+  next: string | null;
+}
+
 export interface SpotifyPlaylist {
   id: string;
   name: string;
   description: string;
   images: SpotifyImage[];
-  owner: { display_name: string };
-  tracks: { total: number };
+  owner: SpotifyPlaylistOwner;
+  tracks: SpotifyPlaylistTrackRef;
   public: boolean;
   collaborative: boolean;
 }
@@ -85,6 +99,55 @@ export interface RecentlyPlayedItem {
 
 export interface FeaturedPlaylistsResponse {
   playlists: PagingObject<SpotifyPlaylist>;
+}
+
+export interface SpotifyAlbumFull {
+  id: string;
+  name: string;
+  images: SpotifyImage[];
+  release_date: string;
+  total_tracks: number;
+  artists: SpotifyArtistSimple[];
+  tracks: PagingObject<SpotifyTrack>;
+}
+
+export interface TracksResponse {
+  tracks: SpotifyTrack[];
+}
+
+export interface ArtistsResponse {
+  artists: SpotifyArtist[];
+}
+
+export interface ArtistsPagingResponse {
+  artists: PagingObject<SpotifyArtist>;
+}
+
+export interface AlbumsResponse {
+  albums: PagingObject<SpotifyAlbumSimple>;
+}
+
+export interface NewReleasesResponse {
+  albums: PagingObject<SpotifyAlbumSimple>;
+}
+
+export interface PlaylistTrackItem {
+  track: SpotifyTrack | null;
+}
+
+export interface SavedAlbumItem {
+  album: SpotifyAlbumSimple;
+}
+
+export interface SavedTrackItem {
+  track: SpotifyTrack;
+}
+
+export interface SearchResult {
+  tracks: PagingObject<SpotifyTrack> | null;
+  albums: PagingObject<SpotifyAlbumSimple> | null;
+  artists: PagingObject<SpotifyArtist> | null;
+  playlists: PagingObject<SpotifyPlaylist> | null;
 }
 
 // ── HTTP helpers ───────────────────────────────────────────────────────────
@@ -164,99 +227,108 @@ export class SpotifyApiService {
 
   // ── Search ────────────────────────────────────────────────────────────
 
+  async search(term: string, types: string[], limit: number = 20, offset: number = 0): Promise<SearchResult> {
+    const typeStr = types.join(',');
+    return this.request<SearchResult>(http.RequestMethod.GET, `/search?q=${encodeURIComponent(term)}&type=${typeStr}&limit=${limit}&offset=${offset}`);
+  }
+
   async searchTracks(query: string, limit: number = 20, offset: number = 0): Promise<PagingObject<SpotifyTrack>> {
-    return this.request(http.RequestMethod.GET, `/search?q=${encodeURIComponent(query)}&type=track&limit=${limit}&offset=${offset}`);
+    return this.request<PagingObject<SpotifyTrack>>(http.RequestMethod.GET, `/search?q=${encodeURIComponent(query)}&type=track&limit=${limit}&offset=${offset}`);
   }
 
   async searchAlbums(query: string, limit: number = 20, offset: number = 0): Promise<PagingObject<SpotifyAlbumSimple>> {
-    return this.request(http.RequestMethod.GET, `/search?q=${encodeURIComponent(query)}&type=album&limit=${limit}&offset=${offset}`);
+    return this.request<PagingObject<SpotifyAlbumSimple>>(http.RequestMethod.GET, `/search?q=${encodeURIComponent(query)}&type=album&limit=${limit}&offset=${offset}`);
   }
 
   async searchArtists(query: string, limit: number = 20, offset: number = 0): Promise<PagingObject<SpotifyArtist>> {
-    return this.request(http.RequestMethod.GET, `/search?q=${encodeURIComponent(query)}&type=artist&limit=${limit}&offset=${offset}`);
+    return this.request<PagingObject<SpotifyArtist>>(http.RequestMethod.GET, `/search?q=${encodeURIComponent(query)}&type=artist&limit=${limit}&offset=${offset}`);
   }
 
   async searchPlaylists(query: string, limit: number = 20, offset: number = 0): Promise<PagingObject<SpotifyPlaylist>> {
-    return this.request(http.RequestMethod.GET, `/search?q=${encodeURIComponent(query)}&type=playlist&limit=${limit}&offset=${offset}`);
+    return this.request<PagingObject<SpotifyPlaylist>>(http.RequestMethod.GET, `/search?q=${encodeURIComponent(query)}&type=playlist&limit=${limit}&offset=${offset}`);
   }
 
   // ── Tracks ─────────────────────────────────────────────────────────────
 
   async getTrack(trackId: string): Promise<SpotifyTrack> {
-    return this.request(http.RequestMethod.GET, `/tracks/${trackId}`);
+    return this.request<SpotifyTrack>(http.RequestMethod.GET, `/tracks/${trackId}`);
   }
 
   async getTracks(trackIds: string[]): Promise<SpotifyTrack[]> {
     const ids = trackIds.join(',');
-    const result = await this.request<{ tracks: SpotifyTrack[] }>(http.RequestMethod.GET, `/tracks?ids=${ids}`);
+    const result = await this.request<TracksResponse>(http.RequestMethod.GET, `/tracks?ids=${ids}`);
     return result.tracks;
   }
 
   // ── Albums ─────────────────────────────────────────────────────────────
 
-  async getAlbum(albumId: string): Promise<SpotifyAlbumSimple & { tracks: PagingObject<SpotifyTrack> }> {
-    return this.request(http.RequestMethod.GET, `/albums/${albumId}`);
+  async getAlbum(albumId: string): Promise<SpotifyAlbumFull> {
+    return this.request<SpotifyAlbumFull>(http.RequestMethod.GET, `/albums/${albumId}`);
   }
 
   async getAlbumTracks(albumId: string, limit: number = 50, offset: number = 0): Promise<PagingObject<SpotifyTrack>> {
-    return this.request(http.RequestMethod.GET, `/albums/${albumId}/tracks?limit=${limit}&offset=${offset}`);
+    return this.request<PagingObject<SpotifyTrack>>(http.RequestMethod.GET, `/albums/${albumId}/tracks?limit=${limit}&offset=${offset}`);
   }
 
   // ── Artists ────────────────────────────────────────────────────────────
 
   async getArtist(artistId: string): Promise<SpotifyArtist> {
-    return this.request(http.RequestMethod.GET, `/artists/${artistId}`);
+    return this.request<SpotifyArtist>(http.RequestMethod.GET, `/artists/${artistId}`);
   }
 
   async getArtistTopTracks(artistId: string, market: string = 'US'): Promise<SpotifyTrack[]> {
-    const result = await this.request<{ tracks: SpotifyTrack[] }>(http.RequestMethod.GET, `/artists/${artistId}/top-tracks?market=${market}`);
+    const result = await this.request<TracksResponse>(http.RequestMethod.GET, `/artists/${artistId}/top-tracks?market=${market}`);
     return result.tracks;
   }
 
   async getArtistAlbums(artistId: string, limit: number = 20, offset: number = 0): Promise<PagingObject<SpotifyAlbumSimple>> {
-    return this.request(http.RequestMethod.GET, `/artists/${artistId}/albums?limit=${limit}&offset=${offset}`);
+    return this.request<PagingObject<SpotifyAlbumSimple>>(http.RequestMethod.GET, `/artists/${artistId}/albums?limit=${limit}&offset=${offset}`);
   }
 
   async getRelatedArtists(artistId: string): Promise<SpotifyArtist[]> {
-    const result = await this.request<{ artists: SpotifyArtist[] }>(http.RequestMethod.GET, `/artists/${artistId}/related-artists`);
+    const result = await this.request<ArtistsResponse>(http.RequestMethod.GET, `/artists/${artistId}/related-artists`);
     return result.artists;
   }
 
   // ── Playlists ─────────────────────────────────────────────────────────
 
   async getPlaylist(playlistId: string): Promise<SpotifyPlaylist> {
-    return this.request(http.RequestMethod.GET, `/playlists/${playlistId}`);
+    return this.request<SpotifyPlaylist>(http.RequestMethod.GET, `/playlists/${playlistId}`);
   }
 
-  async getPlaylistTracks(playlistId: string, limit: number = 50, offset: number = 0): Promise<PagingObject<{ track: SpotifyTrack | null }>> {
-    return this.request(http.RequestMethod.GET, `/playlists/${playlistId}/tracks?limit=${limit}&offset=${offset}`);
+  async getPlaylistTracks(playlistId: string, limit: number = 50, offset: number = 0): Promise<PagingObject<PlaylistTrackItem>> {
+    return this.request<PagingObject<PlaylistTrackItem>>(http.RequestMethod.GET, `/playlists/${playlistId}/tracks?limit=${limit}&offset=${offset}`);
+  }
+
+  async getPlaylistFull(playlistId: string): Promise<SpotifyAlbumFull> {
+    return this.request<SpotifyAlbumFull>(http.RequestMethod.GET, `/playlists/${playlistId}`);
   }
 
   // ── Library ────────────────────────────────────────────────────────────
 
-  async getSavedAlbums(limit: number = 20, offset: number = 0): Promise<PagingObject<{ album: SpotifyAlbumSimple }>> {
-    return this.request(http.RequestMethod.GET, `/me/albums?limit=${limit}&offset=${offset}`);
+  async getSavedAlbums(limit: number = 20, offset: number = 0): Promise<PagingObject<SavedAlbumItem>> {
+    return this.request<PagingObject<SavedAlbumItem>>(http.RequestMethod.GET, `/me/albums?limit=${limit}&offset=${offset}`);
   }
 
-  async getSavedTracks(limit: number = 50, offset: number = 0): Promise<PagingObject<{ track: SpotifyTrack }>> {
-    return this.request(http.RequestMethod.GET, `/me/tracks?limit=${limit}&offset=${offset}`);
+  async getSavedTracks(limit: number = 50, offset: number = 0): Promise<PagingObject<SavedTrackItem>> {
+    return this.request<PagingObject<SavedTrackItem>>(http.RequestMethod.GET, `/me/tracks?limit=${limit}&offset=${offset}`);
   }
 
   async getFollowedArtists(limit: number = 20): Promise<PagingObject<SpotifyArtist>> {
-    const result = await this.request<{ artists: PagingObject<SpotifyArtist> }>(http.RequestMethod.GET, `/me/following?type=artist&limit=${limit}`);
+    const result = await this.request<ArtistsPagingResponse>(http.RequestMethod.GET, `/me/following?type=artist&limit=${limit}`);
     return result.artists;
   }
 
   async getUserPlaylists(limit: number = 20, offset: number = 0): Promise<PagingObject<SpotifyPlaylist>> {
-    return this.request(http.RequestMethod.GET, `/me/playlists?limit=${limit}&offset=${offset}`);
+    return this.request<PagingObject<SpotifyPlaylist>>(http.RequestMethod.GET, `/me/playlists?limit=${limit}&offset=${offset}`);
   }
 
   async saveTrack(trackId: string): Promise<void> {
-    await this.request(http.RequestMethod.PUT, `/me/tracks?ids=${trackId}`);
+    await this.request<object>(http.RequestMethod.PUT, `/me/tracks?ids=${trackId}`);
   }
 
   async removeTrack(trackId: string): Promise<void> {
-    await this.request(http.RequestMethod.DELETE, `/me/tracks?ids=${trackId}`);
+    await this.request<object>(http.RequestMethod.DELETE, `/me/tracks?ids=${trackId}`);
   }
 
   async checkSavedTracks(trackIds: string[]): Promise<boolean[]> {
@@ -266,30 +338,29 @@ export class SpotifyApiService {
 
   // ── Browse ─────────────────────────────────────────────────────────────
 
-  async getNewReleases(limit: number = 20, offset: number = 0): Promise<PagingObject<SpotifyAlbumSimple>> {
-    const result = await this.request<{ albums: PagingObject<SpotifyAlbumSimple> }>(http.RequestMethod.GET, `/browse/new-releases?limit=${limit}&offset=${offset}`);
-    return result.albums;
+  async getNewReleases(limit: number = 20, offset: number = 0): Promise<NewReleasesResponse> {
+    return this.request<NewReleasesResponse>(http.RequestMethod.GET, `/browse/new-releases?limit=${limit}&offset=${offset}`);
   }
 
   async getFeaturedPlaylists(limit: number = 20): Promise<FeaturedPlaylistsResponse> {
-    return this.request(http.RequestMethod.GET, `/browse/featured-playlists?limit=${limit}`);
+    return this.request<FeaturedPlaylistsResponse>(http.RequestMethod.GET, `/browse/featured-playlists?limit=${limit}`);
   }
 
   // ── User ───────────────────────────────────────────────────────────────
 
   async getCurrentUser(): Promise<SpotifyUser> {
-    return this.request(http.RequestMethod.GET, '/me');
+    return this.request<SpotifyUser>(http.RequestMethod.GET, '/me');
   }
 
   async getTopTracks(timeRange: string = 'medium_term', limit: number = 50): Promise<PagingObject<SpotifyTrack>> {
-    return this.request(http.RequestMethod.GET, `/me/top/tracks?time_range=${timeRange}&limit=${limit}`);
+    return this.request<PagingObject<SpotifyTrack>>(http.RequestMethod.GET, `/me/top/tracks?time_range=${timeRange}&limit=${limit}`);
   }
 
   async getTopArtists(timeRange: string = 'medium_term', limit: number = 50): Promise<PagingObject<SpotifyArtist>> {
-    return this.request(http.RequestMethod.GET, `/me/top/artists?time_range=${timeRange}&limit=${limit}`);
+    return this.request<PagingObject<SpotifyArtist>>(http.RequestMethod.GET, `/me/top/artists?time_range=${timeRange}&limit=${limit}`);
   }
 
   async getRecentlyPlayed(limit: number = 50): Promise<PagingObject<RecentlyPlayedItem>> {
-    return this.request(http.RequestMethod.GET, `/me/player/recently-played?limit=${limit}`);
+    return this.request<PagingObject<RecentlyPlayedItem>>(http.RequestMethod.GET, `/me/player/recently-played?limit=${limit}`);
   }
 }

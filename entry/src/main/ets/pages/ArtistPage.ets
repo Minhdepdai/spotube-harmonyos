@@ -60,7 +60,7 @@ struct ArtistPage {
       this.artist = artist;
 
       const topResult = await this.api.getArtistTopTracks(this.artistId);
-      this.topTracks = toPlaybackTracks(topResult.tracks);
+      this.topTracks = toPlaybackTracks(topResult);
     } catch (err) {
       this.errorMessage = (err as Error).message;
       hilog.error(DOMAIN, TAG, 'load failed: %{public}s', this.errorMessage);
@@ -73,12 +73,17 @@ struct ArtistPage {
     if (this.albumsLoaded) return;
     try {
       const page = await this.api.getArtistAlbums(this.artistId, 20);
-      this.albums = page.items.map(a => ({
-        id: a.id,
-        name: a.name,
-        year: a.release_date.split('-')[0],
-        imageUrl: a.images.length > 0 ? a.images[0].url : '',
-      }));
+      const tiles: AlbumTile[] = [];
+      for (const a of page.items) {
+        const tile: AlbumTile = {
+          id: a.id,
+          name: a.name,
+          year: a.release_date.split('-')[0],
+          imageUrl: a.images.length > 0 ? a.images[0].url : '',
+        };
+        tiles.push(tile);
+      }
+      this.albums = tiles;
       this.albumsLoaded = true;
     } catch (err) {
       hilog.warn(DOMAIN, TAG, 'albums load failed: %{public}s', (err as Error).message);
@@ -88,7 +93,7 @@ struct ArtistPage {
   private async loadRelated(): Promise<void> {
     try {
       const result = await this.api.getRelatedArtists(this.artistId);
-      this.relatedArtists = result.artists.slice(0, 6);
+      this.relatedArtists = result.slice(0, 6);
     } catch (err) {
       hilog.warn(DOMAIN, TAG, 'related artists failed: %{public}s', (err as Error).message);
     }
