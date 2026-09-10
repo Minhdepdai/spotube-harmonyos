@@ -14,9 +14,8 @@ import { PKCEUtils } from '../utils/pkce';
 import { buildQuery, parseQuery } from '../utils/query';
 import { KeystoreService } from './KeystoreService';
 
-const PLACEHOLDER_CLIENT_ID = 'c8454123e8eb465790cf62a466a5594a';
-
-export const SPOTIFY_CLIENT_ID = PLACEHOLDER_CLIENT_ID;
+/** PKCE public client — no secret, safe to embed in a mobile binary. */
+export const SPOTIFY_CLIENT_ID = 'c8454123e8eb465790cf62a466a5594a';
 
 const AUTH_URL = 'https://accounts.spotify.com/authorize';
 const TOKEN_URL = 'https://accounts.spotify.com/api/token';
@@ -60,8 +59,9 @@ export class SpotifyAuthService {
     return SpotifyAuthService.instance;
   }
 
+  /** Guards the views until a client ID is filled in; empty means unconfigured. */
   isConfigured(): boolean {
-    return SPOTIFY_CLIENT_ID !== PLACEHOLDER_CLIENT_ID;
+    return SPOTIFY_CLIENT_ID.trim().length > 0;
   }
 
   isAuthenticated(): boolean {
