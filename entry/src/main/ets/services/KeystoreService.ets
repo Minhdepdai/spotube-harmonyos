@@ -38,56 +38,29 @@ export class KeystoreService {
     return KeystoreService.instance;
   }
 
-  /** Must be called from EntryAbility.onCreate before any token access. */
   async init(context: Context): Promise<void> {
     this.store = await preferences.getPreferences(context, STORE_NAME);
 
-    const encrypted = await this.store.get(K_ENCRYPTED_TOKENS, '') as string;
-    if (encrypted) {
-      try {
-        const decrypted = await this.huks.decrypt(encrypted);
-        const tokens = JSON.parse(decrypted) as { accessToken: string; refreshToken: string };
-        this.memory[K_ACCESS_TOKEN] = tokens.accessToken;
-        this.memory[K_REFRESH_TOKEN] = tokens.refreshToken;
-      } catch (err) {
-        hilog.warn(DOMAIN, TAG, 'HUKS decrypt failed, trying plaintext: %{public}s', (err as Error).message);
+    try {
+      const encrypted = await this.store.get(K_ENCRYPTED_TOKENS, '') as string;
+      if (encrypted) {
+        try {
+          const decrypted = await this.huks.decrypt(encrypted);
+          const tokens = JSON.parse(decrypted) as { accessToken: string; refreshToken: string };
+          this.memory[K_ACCESS_TOKEN] = tokens.accessToken;
+          this.memory[K_REFRESH_TOKEN] = tokens.refreshToken;
+        } catch (err) {
+          hilog.warn(DOMAIN, TAG, 'HUKS decrypt failed, trying plaintext');
+          this.memory[K_ACCESS_TOKEN] = await this.store.get(K_ACCESS_TOKEN, '') as string;
+          this.memory[K_REFRESH_TOKEN] = await this.store.get(K_REFRESH_TOKEN, '') as string;
+        }
+      } else {
         this.memory[K_ACCESS_TOKEN] = await this.store.get(K_ACCESS_TOKEN, '') as string;
         this.memory[K_REFRESH_TOKEN] = await this.store.get(K_REFRESH_TOKEN, '') as string;
       }
-    } else {
-      this.memory[K_ACCESS_TOKEN] = await this.store.get(K_ACCESS_TOKEN, '') as string;
-      this.memory[K_REFRESH_TOKEN] = await this.store.get(K_REFRESH_TOKEN, '') as string;
-    }
-
-    this.memory[K_EXPIRES_AT] = await this.store.get(K_EXPIRES_AT, '0') as string;
-    this.memory[K_PENDING_VERIFIER] = await this.store.get(K_PENDING_VERIFIER, '') as string;
-    this.memory[K_PENDING_STATE] = await this.store.get(K_PENDING_STATE, '') as string;
-  }
-
-  async saveTokens(accessToken: string, refreshToken: string, expiresAt: number): Promise<void> {
-    try {
-      const encrypted = await this.huks.encrypt(JSON.stringify({ accessToken, refreshToken }));
-      await this.write(K_ENCRYPTED_TOKENS, encrypted);
     } catch (err) {
-      hilog.warn(DOMAIN, TAG, 'HUKS encrypt failed, storing plaintext: %{public}s', (err as Error).message);
-      await this.write(K_ACCESS_TOKEN, accessToken);
-      await this.write(K_REFRESH_TOKEN, refreshToken);
+      hilog.error(DOMAIN, TAG, 'init failed');
     }
-    await this.write(K_EXPIRES_AT, expiresAt.toString());
-  }
-
-  /**
-   * Parked so a cold-start deep link can still finish the exchange — the
-   * verifier only lives in RAM otherwise, and losing it invalidates the code.
-   */
-  async savePendingAuth(verifier: string, state: string): Promise<void> {
-    await this.write(K_PENDING_VERIFIER, verifier);
-    await this.write(K_PENDING_STATE, state);
-  }
-
-  async clearPendingAuth(): Promise<void> {
-    await this.write(K_PENDING_VERIFIER, '');
-    await this.write(K_PENDING_STATE, '');
   }
 
   getAccessToken(): string {
@@ -98,27 +71,51 @@ export class KeystoreService {
     return this.memory[K_REFRESH_TOKEN] ?? '';
   }
 
-  getExpiresAt(): number {
-    return parseInt(this.memory[K_EXPIRES_AT] ?? '0');
+  isAuthenticated(): boolean {
+    return this.getAccessToken().length > 0;
   }
 
-  getPendingVerifier(): string {
-    return this.memory[K_PENDING_VERIFIER] ?? '';
-  }
-
-  getPendingState(): string {
-    return this.memory[K_PENDING_STATE] ?? '';
+  async saveTokens(accessToken: string, refreshToken: string, expiresAt: number): Promise<void> {
+    try {
+      const encrypted = await this.huks.encrypt(JSON.stringify({ accessToken: accessToken, refreshToken: refreshToken }));
+      await this.write(K_ENCRYPTED_TOKENS, encrypted);
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, 'HUKS encrypt failed, storing plaintext');
+      await this.write(K_ACCESS_TOKEN, accessToken);
+      await this.write(K_REFRESH_TOKEN, refreshToken);
+    }
+    await this.write(K_EXPIRES_AT, expiresAt.toString());
   }
 
   clearTokens(): void {
     this.memory[K_ACCESS_TOKEN] = '';
     this.memory[K_REFRESH_TOKEN] = '';
-    this.memory[K_EXPIRES_AT] = '0';
+    this.memory[K_EXPIRES_AT] = '';
+    this.memory[K_ENCRYPTED_TOKENS] = '';
     this.clearFromDisk();
   }
 
-  isAuthenticated(): boolean {
-    return this.getAccessToken().length > 0;
+  async savePendingVerifier(verifier: string): Promise<void> {
+    await this.write(K_PENDING_VERIFIER, verifier);
+  }
+
+  async getPendingVerifier(): Promise<string> {
+    return await this.store?.get(K_PENDING_VERIFIER, '') as string ?? '';
+  }
+
+  async savePendingState(state: string): Promise<void> {
+    await this.write(K_PENDING_STATE, state);
+  }
+
+  async getPendingState(): Promise<string> {
+    return await this.store?.get(K_PENDING_STATE, '') as string ?? '';
+  }
+
+  async clearPendingState(): Promise<void> {
+    if (!this.store) return;
+    await this.store.delete(K_PENDING_VERIFIER);
+    await this.store.delete(K_PENDING_STATE);
+    await this.store.flush();
   }
 
   private async write(key: string, value: string): Promise<void> {

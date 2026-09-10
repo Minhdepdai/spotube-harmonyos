@@ -10,8 +10,19 @@ import { durationMatch } from '../utils/duration';
 
 const INNERTUBE_BASE = 'https://www.youtube.com/youtubei/v1';
 
-// ANDROID client bypasses signature cipher — stream URLs are usable directly
-const ANDROID_CONTEXT = {
+interface InnertubeClientContext {
+  clientName: string;
+  clientVersion: string;
+  androidSdkVersion: number;
+  hl: string;
+  gl: string;
+}
+
+interface InnertubeContext {
+  client: InnertubeClientContext;
+}
+
+const ANDROID_CONTEXT: InnertubeContext = {
   client: {
     clientName: 'ANDROID',
     clientVersion: '19.09.37',
@@ -21,8 +32,7 @@ const ANDROID_CONTEXT = {
   },
 };
 
-// Preferred audio itags in order: opus 160k, m4a 128k, opus 70k
-const PREFERRED_ITAGS = [251, 140, 250, 249];
+const PREFERRED_ITAGS: number[] = [251, 140, 250, 249];
 
 export interface YouTubeSearchResult {
   videoId: string;
@@ -39,6 +49,14 @@ export interface YouTubeStreamInfo {
   videoId: string;
 }
 
+interface InnertubeSearchBody {
+  query: string;
+}
+
+interface InnertubePlayerBody {
+  videoId: string;
+}
+
 export class YouTubeInnertubeService {
   private static instance: YouTubeInnertubeService;
 
@@ -49,10 +67,10 @@ export class YouTubeInnertubeService {
     return YouTubeInnertubeService.instance;
   }
 
-  private async post(endpoint: string, body: object): Promise<object> {
+  private async postSearch(body: InnertubeSearchBody): Promise<Record<string, object>> {
     const req = http.createHttp();
     try {
-      const response = await req.request(`${INNERTUBE_BASE}/${endpoint}`, {
+      const response = await req.request(`${INNERTUBE_BASE}/search`, {
         method: http.RequestMethod.POST,
         header: {
           'Content-Type': 'application/json',
@@ -60,16 +78,41 @@ export class YouTubeInnertubeService {
           'X-YouTube-Client-Name': '3',
           'X-YouTube-Client-Version': '19.09.37',
         },
-        extraData: JSON.stringify({ context: ANDROID_CONTEXT, ...body }),
+        extraData: JSON.stringify({ context: ANDROID_CONTEXT, query: body.query }),
       });
-      return JSON.parse(response.result as string) as object;
+      if (!response.result) {
+        throw new Error('Empty response from YouTube');
+      }
+      return JSON.parse(response.result) as Record<string, object>;
+    } finally {
+      req.destroy();
+    }
+  }
+
+  private async postPlayer(body: InnertubePlayerBody): Promise<Record<string, object>> {
+    const req = http.createHttp();
+    try {
+      const response = await req.request(`${INNERTUBE_BASE}/player`, {
+        method: http.RequestMethod.POST,
+        header: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'com.google.android.youtube/19.09.37 (Linux; U; Android 11)',
+          'X-YouTube-Client-Name': '3',
+          'X-YouTube-Client-Version': '19.09.37',
+        },
+        extraData: JSON.stringify({ context: ANDROID_CONTEXT, videoId: body.videoId }),
+      });
+      if (!response.result) {
+        throw new Error('Empty response from YouTube');
+      }
+      return JSON.parse(response.result) as Record<string, object>;
     } finally {
       req.destroy();
     }
   }
 
   async search(query: string, targetDurationMs?: number): Promise<YouTubeSearchResult[]> {
-    const data = await this.post('search', { query }) as Record<string, unknown>;
+    const data = await this.postSearch({ query: query });
     return this.parseSearchResults(data, targetDurationMs);
   }
 
@@ -81,7 +124,6 @@ export class YouTubeInnertubeService {
       throw new Error(`No YouTube results for: ${query}`);
     }
 
-    // Pick best duration match, prefer results with "audio" or "topic" in channel
     const topicMatch = results.find(r =>
       r.channelName.includes('- Topic') && durationMatch(durationMs, r.durationSec)
     );
@@ -92,7 +134,7 @@ export class YouTubeInnertubeService {
   }
 
   async getStreamUrl(videoId: string): Promise<YouTubeStreamInfo> {
-    const data = await this.post('player', { videoId }) as Record<string, unknown>;
+    const data = await this.postPlayer({ videoId: videoId });
     return this.parseBestAudioStream(data, videoId);
   }
 
@@ -101,39 +143,61 @@ export class YouTubeInnertubeService {
     return this.getStreamUrl(videoId);
   }
 
-  // ── Parsers ──────────────────────────────────────────────────────────────
-
-  private parseSearchResults(data: Record<string, unknown>, targetDurationMs?: number): YouTubeSearchResult[] {
+  private parseSearchResults(data: Record<string, object>, targetDurationMs?: number): YouTubeSearchResult[] {
     const results: YouTubeSearchResult[] = [];
     try {
-      const contents = (data['contents'] as Record<string, unknown>);
-      const sectionList = (contents['sectionListRenderer'] as Record<string, unknown>);
-      const sections = sectionList['contents'] as unknown[];
+      const contents = data['contents'] as Record<string, object> | undefined;
+      if (!contents) return results;
+
+      const sectionList = contents['sectionListRenderer'] as Record<string, object> | undefined;
+      if (!sectionList) return results;
+
+      const sections = sectionList['contents'] as unknown[] | undefined;
+      if (!sections) return results;
 
       for (const section of sections) {
-        const itemSection = (section as Record<string, unknown>)['itemSectionRenderer'] as Record<string, unknown>;
+        const sectionObj = section as Record<string, object> | undefined;
+        if (!sectionObj) continue;
+
+        const itemSection = sectionObj['itemSectionRenderer'] as Record<string, object> | undefined;
         if (!itemSection) continue;
 
-        const items = itemSection['contents'] as unknown[];
+        const items = itemSection['contents'] as unknown[] | undefined;
+        if (!items) continue;
+
         for (const item of items) {
-          const vr = (item as Record<string, unknown>)['videoRenderer'] as Record<string, unknown>;
+          const itemObj = item as Record<string, object> | undefined;
+          if (!itemObj) continue;
+
+          const vr = itemObj['videoRenderer'] as Record<string, object> | undefined;
           if (!vr) continue;
 
-          const videoId = vr['videoId'] as string;
-          const titleRuns = ((vr['title'] as Record<string, unknown>)['runs'] as unknown[]);
-          const title = (titleRuns[0] as Record<string, unknown>)['text'] as string;
+          const videoId = vr['videoId'] as string | undefined;
+          if (!videoId) continue;
 
-          const channelRuns = ((vr['ownerText'] as Record<string, unknown>)?.['runs'] as unknown[]) ?? [];
-          const channelName = channelRuns.length > 0
-            ? (channelRuns[0] as Record<string, unknown>)['text'] as string
-            : '';
+          const titleObj = vr['title'] as Record<string, object> | undefined;
+          if (!titleObj) continue;
 
-          const lengthText = (vr['lengthText'] as Record<string, unknown>)?.['simpleText'] as string ?? '0:00';
+          const titleRuns = titleObj['runs'] as unknown[] | undefined;
+          if (!titleRuns || titleRuns.length === 0) continue;
+
+          const titleRun = titleRuns[0] as Record<string, object> | undefined;
+          const title = titleRun?.['text'] as string | undefined;
+          if (!title) continue;
+
+          const ownerText = vr['ownerText'] as Record<string, object> | undefined;
+          const ownerRuns = ownerText?.['runs'] as unknown[] | undefined;
+          let channelName = '';
+          if (ownerRuns && ownerRuns.length > 0) {
+            const ownerRun = ownerRuns[0] as Record<string, object> | undefined;
+            channelName = ownerRun?.['text'] as string ?? '';
+          }
+
+          const lengthTextObj = vr['lengthText'] as Record<string, object> | undefined;
+          const lengthText = lengthTextObj?.['simpleText'] as string ?? '0:00';
           const durationSec = this.parseDurationText(lengthText);
 
-          if (videoId && title) {
-            results.push({ videoId, title, channelName, durationSec });
-          }
+          results.push({ videoId: videoId, title: title, channelName: channelName, durationSec: durationSec });
         }
       }
     } catch (_) {
@@ -142,50 +206,64 @@ export class YouTubeInnertubeService {
     return results;
   }
 
-  private parseBestAudioStream(data: Record<string, unknown>, videoId: string): YouTubeStreamInfo {
-    const streamingData = data['streamingData'] as Record<string, unknown>;
+  private parseBestAudioStream(data: Record<string, object>, videoId: string): YouTubeStreamInfo {
+    const streamingData = data['streamingData'] as Record<string, object> | undefined;
     if (!streamingData) {
       throw new Error(`No streamingData for videoId: ${videoId}`);
     }
 
-    const adaptiveFormats = streamingData['adaptiveFormats'] as unknown[];
-    if (!adaptiveFormats?.length) {
+    const adaptiveFormats = streamingData['adaptiveFormats'] as unknown[] | undefined;
+    if (!adaptiveFormats || adaptiveFormats.length === 0) {
       throw new Error(`No adaptiveFormats for videoId: ${videoId}`);
     }
 
-    // Filter audio-only, sort by preferred itag order
-    const audioFormats = adaptiveFormats
-      .map(f => f as Record<string, unknown>)
-      .filter(f => (f['mimeType'] as string)?.startsWith('audio/'));
-
-    for (const itag of PREFERRED_ITAGS) {
-      const fmt = audioFormats.find(f => f['itag'] === itag);
-      if (fmt?.['url']) {
-        return {
-          url: fmt['url'] as string,
-          mimeType: fmt['mimeType'] as string,
-          bitrate: fmt['bitrate'] as number,
-          itag,
-          videoId,
-        };
+    const audioFormats: Record<string, object>[] = [];
+    for (const f of adaptiveFormats) {
+      const fmt = f as Record<string, object> | undefined;
+      if (!fmt) continue;
+      const mimeType = fmt['mimeType'] as string | undefined;
+      if (mimeType && mimeType.startsWith('audio/')) {
+        audioFormats.push(fmt);
       }
     }
 
-    // Fallback: pick highest bitrate audio
-    const best = audioFormats
-      .filter(f => f['url'] && typeof f['bitrate'] === 'number')
-      .sort((a, b) => (b['bitrate'] as number) - (a['bitrate'] as number))[0];
+    for (const itag of PREFERRED_ITAGS) {
+      for (const fmt of audioFormats) {
+        const fmtItag = fmt['itag'] as number | undefined;
+        const fmtUrl = fmt['url'] as string | undefined;
+        if (fmtItag === itag && fmtUrl) {
+          return {
+            url: fmtUrl,
+            mimeType: (fmt['mimeType'] as string) ?? 'audio/mpeg',
+            bitrate: (fmt['bitrate'] as number) ?? 128000,
+            itag: itag,
+            videoId: videoId,
+          };
+        }
+      }
+    }
 
-    if (!best || !best['url']) {
+    let best: Record<string, object> | undefined;
+    let bestBitrate = 0;
+    for (const fmt of audioFormats) {
+      const fmtUrl = fmt['url'] as string | undefined;
+      const fmtBitrate = fmt['bitrate'] as number | undefined;
+      if (fmtUrl && fmtBitrate && fmtBitrate > bestBitrate) {
+        best = fmt;
+        bestBitrate = fmtBitrate;
+      }
+    }
+
+    if (!best) {
       throw new Error(`No usable audio stream for videoId: ${videoId}`);
     }
 
     return {
-      url: best['url'] as string,
+      url: (best['url'] as string) ?? '',
       mimeType: (best['mimeType'] as string) ?? 'audio/mpeg',
       bitrate: (best['bitrate'] as number) ?? 128000,
       itag: (best['itag'] as number) ?? 140,
-      videoId,
+      videoId: videoId,
     };
   }
 

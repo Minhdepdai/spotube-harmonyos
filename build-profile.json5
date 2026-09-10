@@ -1,6 +1,20 @@
 {
   "app": {
-    "signingConfigs": [],
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:\\Users\\buing\\.ohos\\config\\default_spotube-harmonyos_hUTuQ_6_mMdQMhLtDE6wSdKX16YJTM6-t_jAqyVEUN8=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001B840F64BF654501C6906ACD4BD9A90C9ECA586B184DB26B28D59E6DBAAD5A7C030FE34B1BBDA395",
+          "profile": "C:\\Users\\buing\\.ohos\\config\\default_spotube-harmonyos_hUTuQ_6_mMdQMhLtDE6wSdKX16YJTM6-t_jAqyVEUN8=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:\\Users\\buing\\.ohos\\config\\default_spotube-harmonyos_hUTuQ_6_mMdQMhLtDE6wSdKX16YJTM6-t_jAqyVEUN8=.p12",
+          "storePassword": "0000001B079BC31FBA78D84FCE4691C1E72B1C4A1CF9D60C7BC663A268083A7D49D6B72BD917CE878770D4"
+        }
+      }
+    ],
     "products": [
       {
         "name": "default",
@@ -19,8 +33,12 @@
       }
     ],
     "buildModeSet": [
-      { "name": "debug" },
-      { "name": "release" }
+      {
+        "name": "debug"
+      },
+      {
+        "name": "release"
+      }
     ]
   },
   "modules": [
@@ -30,7 +48,9 @@
       "targets": [
         {
           "name": "default",
-          "applyToProducts": ["default"]
+          "applyToProducts": [
+            "default"
+          ]
         }
       ]
     }

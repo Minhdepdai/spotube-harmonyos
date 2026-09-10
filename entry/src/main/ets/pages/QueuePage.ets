@@ -29,7 +29,7 @@ struct QueuePage {
     this.unsubs.push(this.player.onStateChange(s => {
       this.isPlaying = s === PlayerState.PLAYING;
     }));
-    this.queue = this.player.getCurrentQueue();
+    this.queue = this.player.currentQueue;
     this.currentIndex = this.player.currentIndex;
     this.currentTrack = this.player.current;
   }
@@ -111,8 +111,8 @@ struct QueuePage {
           ForEach(this.queue, (track: PlaybackTrack, index: number) => {
             ListItem() {
               Row({ space: 12 }) {
-                if (track.coverUrl) {
-                  Image(track.coverUrl)
+                if (track.imageUrl) {
+                  Image(track.imageUrl)
                     .width(48)
                     .height(48)
                     .borderRadius(4)
@@ -127,14 +127,14 @@ struct QueuePage {
                 }
 
                 Column({ space: 2 }) {
-                  Text(track.title)
+                  Text(track.name)
                     .fontSize(14)
                     .fontWeight(FontWeight.Medium)
                     .fontColor(index === this.currentIndex ? $r('app.color.spotube_green') : $r('app.color.text_primary'))
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
 
-                  Text(track.artist)
+                  Text(track.artistName)
                     .fontSize(12)
                     .fontColor($r('app.color.text_secondary'))
                     .maxLines(1)

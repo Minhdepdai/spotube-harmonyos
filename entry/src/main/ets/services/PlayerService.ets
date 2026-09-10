@@ -136,9 +136,7 @@ export class PlayerService {
       this._durationMs = duration;
     });
 
-    player.on('bufferedUpdate', (time: number) => {
-      this._bufferedMs = time;
-    });
+    // bufferedUpdate not available in API 24
 
     player.on('error', (err: BusinessError) => {
       this.handleAvError(err);
@@ -259,7 +257,7 @@ export class PlayerService {
       player.off('stateChange');
       player.off('timeUpdate');
       player.off('durationUpdate');
-      player.off('bufferedUpdate');
+      // bufferedUpdate not available in API 24
       player.off('error');
       await player.release();
     }
@@ -460,7 +458,11 @@ export class PlayerService {
   }
 
   onQueueChange(cb: (queue: PlaybackTrack[], index: number) => void): Unsubscribe {
-    return this.subscribe(this.queueListeners, cb);
+    this.queueListeners.push(cb);
+    return () => {
+      const at = this.queueListeners.indexOf(cb);
+      if (at >= 0) this.queueListeners.splice(at, 1);
+    };
   }
 
   private subscribe<T>(list: ((value: T) => void)[], cb: (value: T) => void): Unsubscribe {

@@ -20,7 +20,7 @@ struct NavItem {
   @Prop glyph: string = '';
   @Prop label: string = '';
   @Prop active: boolean = false;
-  onSelect: () => void = () => {};
+  @Event onSelect: () => void;
 
   build() {
     Column({ space: 3 }) {
@@ -42,7 +42,7 @@ struct NavItem {
 @Entry
 @Component
 struct HomePage {
-  @State private tabIndex: number = 0;
+  @State private selectedTab: number = 0;
   private auth = SpotifyAuthService.getInstance();
   private player = PlayerService.getInstance();
 
@@ -71,7 +71,7 @@ struct HomePage {
       .animationDuration(200)
       .backgroundColor($r('app.color.surface'))
       .onChange((index: number) => {
-        this.tabIndex = index;
+        this.selectedTab = index;
       })
       .layoutWeight(1)
       .width('100%')

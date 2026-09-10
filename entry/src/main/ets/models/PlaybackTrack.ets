@@ -18,12 +18,10 @@ export interface PlaybackTrack {
   explicit: boolean;
 }
 
-/** Spotify returns images largest-first; pick the smallest that still covers the target. */
 function pickImage(images: SpotifyImage[] | undefined, targetWidth: number): string {
   if (!images || images.length === 0) return '';
-
-  const sorted = [...images].sort((a, b) => a.width - b.width);
-  const fit = sorted.find(img => img.width >= targetWidth);
+  const sorted = [...images].sort((a: SpotifyImage, b: SpotifyImage) => a.width - b.width);
+  const fit = sorted.find((img: SpotifyImage) => img.width >= targetWidth);
   return (fit ?? sorted[sorted.length - 1]).url;
 }
 
@@ -31,7 +29,7 @@ export function toPlaybackTrack(track: SpotifyTrack, imageWidth: number = 300): 
   return {
     id: track.id,
     name: track.name,
-    artistName: track.artists.map(a => a.name).join(', '),
+    artistName: track.artists.map((a: { name: string }) => a.name).join(', '),
     albumName: track.album?.name ?? '',
     durationMs: track.duration_ms,
     imageUrl: pickImage(track.album?.images, imageWidth),
@@ -40,16 +38,16 @@ export function toPlaybackTrack(track: SpotifyTrack, imageWidth: number = 300): 
 }
 
 export function toPlaybackTracks(tracks: SpotifyTrack[], imageWidth: number = 300): PlaybackTrack[] {
-  return tracks.filter(t => t && t.id).map(t => toPlaybackTrack(t, imageWidth));
+  return tracks.filter((t: SpotifyTrack) => t && t.id).map((t: SpotifyTrack) => toPlaybackTrack(t, imageWidth));
 }
 
-/** Playlist and library endpoints wrap the track, and may hold nulls for removed songs. */
-export function unwrapTracks(
-  items: ({ track: SpotifyTrack } | null)[],
-  imageWidth: number = 300,
-): PlaybackTrack[] {
+interface WrappedTrack {
+  track: SpotifyTrack | null;
+}
+
+export function unwrapTracks(items: WrappedTrack[], imageWidth: number = 300): PlaybackTrack[] {
   return items
-    .map(item => item?.track)
-    .filter(track => !!track && !!track.id)
-    .map(track => toPlaybackTrack(track as SpotifyTrack, imageWidth));
+    .map((item: WrappedTrack) => item?.track)
+    .filter((track: SpotifyTrack | null | undefined): track is SpotifyTrack => !!track && !!track.id)
+    .map((track: SpotifyTrack) => toPlaybackTrack(track, imageWidth));
 }

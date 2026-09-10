@@ -11,6 +11,10 @@
     {
       "name": "EntryAbility_label",
       "value": "SpotTube"
+    },
+    {
+      "name": "media_location_reason",
+      "value": "Access media metadata for playback"
     }
   ]
 }

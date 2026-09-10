@@ -39,7 +39,6 @@ export struct LibraryView {
   @State private loading: boolean = false;
   @State private refreshing: boolean = false;
   @State private errorMessage: string = '';
-  @State private loading: boolean = false;
   @State private currentTrackId: string = '';
   @State private isPlaying: boolean = false;
 
@@ -87,7 +86,7 @@ export struct LibraryView {
     try {
       switch (section) {
         case 'liked': {
-          const page = await this.api.getLikedTracks(PAGE_SIZE, 0);
+          const page = await this.api.getSavedTracks(PAGE_SIZE, 0);
           this.likedTracks = unwrapTracks(page.items);
           break;
         }
@@ -103,7 +102,7 @@ export struct LibraryView {
         }
         case 'artists': {
           const result = await this.api.getFollowedArtists(PAGE_SIZE);
-          this.artists = result.artists.items;
+          this.artists = result.items;
           break;
         }
       }
@@ -122,7 +121,7 @@ export struct LibraryView {
     const before = this.likedTracks;
     this.likedTracks = before.filter(t => t.id !== track.id);
     try {
-      await this.api.unlikeTracks([track.id]);
+      await this.api.removeTrack(track.id);
     } catch (err) {
       hilog.error(DOMAIN, TAG, 'unlike failed: %{public}s', (err as Error).message);
       this.likedTracks = before;

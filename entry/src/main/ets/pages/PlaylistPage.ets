@@ -28,7 +28,7 @@ struct PlaylistPage {
   @State private loadingMore: boolean = false;
   @State private errorMessage: string = '';
   @State private hasMore: boolean = false;
-  @State private offset: number = 0;
+  @State private loadOffset: number = 0;
 
   private api = SpotifyApiService.getInstance();
   private player = PlayerService.getInstance();
@@ -52,7 +52,7 @@ struct PlaylistPage {
       const data = await this.api.getPlaylist(this.playlistId);
       this.playlist = data;
       this.tracks = unwrapTracks(data.tracks.items);
-      this.offset = this.tracks.length;
+      this.loadOffset = this.tracks.length;
       this.hasMore = data.tracks.next !== null;
     } catch (err) {
       this.errorMessage = (err as Error).message;
@@ -66,10 +66,10 @@ struct PlaylistPage {
     if (!this.hasMore || this.loadingMore) return;
     this.loadingMore = true;
     try {
-      const page = await this.api.getPlaylistTracks(this.playlistId, PAGE_SIZE, this.offset);
+      const page = await this.api.getPlaylistTracks(this.playlistId, PAGE_SIZE, this.loadOffset);
       const moreTracks = unwrapTracks(page.items);
       this.tracks = [...this.tracks, ...moreTracks];
-      this.offset += moreTracks.length;
+      this.loadOffset += moreTracks.length;
       this.hasMore = page.next !== null;
     } catch (err) {
       hilog.warn(DOMAIN, TAG, 'load more failed: %{public}s', (err as Error).message);

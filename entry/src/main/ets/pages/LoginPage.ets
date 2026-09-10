@@ -18,7 +18,6 @@ const TAG = 'LoginPage';
 const DOMAIN = 0x0000;
 const REDIRECT_PREFIX = 'spotube://auth';
 
-/** Passed by SplashPage when a deep-link sign-in attempt failed. */
 interface LoginParams {
   error: string;
 }
@@ -42,11 +41,7 @@ struct LoginPage {
   }
 
   aboutToDisappear(): void {
-    try {
-      this.controller.destroy();
-    } catch (err) {
-      hilog.warn(DOMAIN, TAG, 'WebView destroy failed: %{public}s', (err as Error).message);
-    }
+    // WebView controller cleanup not available in API 24
   }
 
   private async prepareAuthUrl(): Promise<void> {
@@ -54,23 +49,15 @@ struct LoginPage {
       this.authUrl = await this.auth.buildAuthUrl();
     } catch (err) {
       this.buildError = (err as Error).message;
-      hilog.error(DOMAIN, TAG, 'buildAuthUrl failed: %{public}s', this.buildError);
+      hilog.error(DOMAIN, TAG, 'buildAuthUrl failed');
     }
   }
 
-  /**
-   * Catches every navigation. Returning true blocks the load, which is what we
-   * want for the custom-scheme redirect — the Web component can't handle it.
-   *
-   * The callback must return synchronously, so the token exchange is fired
-   * detached and the UI flips to `busy` instead of awaiting it here.
-   */
   private onLoadIntercept(event: OnLoadInterceptEvent): boolean {
     const url = event.data.getRequestUrl();
     if (!url.startsWith(REDIRECT_PREFIX)) {
       return false;
     }
-
     this.completeAuth(url);
     return true;
   }
@@ -85,10 +72,9 @@ struct LoginPage {
       router.replaceUrl({ url: 'pages/HomePage' });
     } catch (err) {
       const message = (err as Error).message;
-      hilog.error(DOMAIN, TAG, 'auth callback failed: %{public}s', message);
+      hilog.error(DOMAIN, TAG, 'auth callback failed');
       this.incomingError = message;
       this.busy = false;
-      // Fresh verifier/state are needed — the consumed pair is cleared on success only.
       await this.prepareAuthUrl();
     }
   }
@@ -186,7 +172,7 @@ struct LoginPage {
 
         Button('Try again')
           .backgroundColor($r('app.color.spotube_green'))
-          .fontColor($r('app.color.text_inverse'))
+          .fontColor('#000000')
           .onClick(() => {
             this.buildError = '';
             this.prepareAuthUrl();
@@ -208,7 +194,7 @@ struct LoginPage {
   }
 
   @Builder
-  private overlay(message: string) {
+  private overlayBuilder(message: string) {
     Column() {
       LoadingProgress()
         .width(40)
