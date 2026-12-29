@@ -5,6 +5,7 @@
 import router from '@ohos.router';
 import { PlaybackTrack } from '../models/PlaybackTrack';
 import { PlayerService, PlayerState, RepeatMode } from '../services/PlayerService';
+import { TrackDataSource } from '../models/TrackDataSource';
 import { formatDuration } from '../utils/duration';
 
 @Entry
@@ -21,6 +22,7 @@ struct PlayerPage {
   @State private repeat: RepeatMode = RepeatMode.OFF;
   @State private shuffle: boolean = false;
 
+  private trackSource: TrackDataSource = new TrackDataSource();
   private player = PlayerService.getInstance();
   private unsubs: (() => void)[] = [];
 
@@ -45,6 +47,7 @@ struct PlayerPage {
     }));
     this.unsubs.push(this.player.onQueueChange((q, i) => {
       this.queue = q;
+      this.trackSource.reload(this.queue);
       this.queueIndex = i;
     }));
   }
@@ -60,6 +63,7 @@ struct PlayerPage {
     this.positionMs = this.player.positionMs;
     this.durationMs = this.player.durationMs;
     this.queue = this.player.currentQueue;
+    this.trackSource.reload(this.queue);
     this.queueIndex = this.player.currentIndex;
     this.repeat = this.player.repeat;
     this.shuffle = this.player.shuffle;
@@ -327,7 +331,7 @@ struct PlayerPage {
           .padding({ left: 20, top: 8, bottom: 8 })
 
         List() {
-          ForEach(this.queue, (item: PlaybackTrack, index: number) => {
+          LazyForEach(this.trackSource, (item: PlaybackTrack, index: number) => {
             ListItem() {
               Row({ space: 12 }) {
                 Text(index === this.queueIndex ? '▶' : `${index + 1}`)
