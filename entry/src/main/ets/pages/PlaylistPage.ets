@@ -13,6 +13,7 @@ import {
 } from '../services/SpotifyApiService';
 import { PlaybackTrack, unwrapTracks } from '../models/PlaybackTrack';
 import { PlayerService } from '../services/PlayerService';
+import { TrackDataSource } from '../models/TrackDataSource';
 import { formatDuration } from '../utils/duration';
 
 const TAG = 'PlaylistPage';
@@ -31,6 +32,7 @@ struct PlaylistPage {
   @State private loadOffset: number = 0;
 
   private api = SpotifyApiService.getInstance();
+  private trackSource: TrackDataSource = new TrackDataSource();
   private player = PlayerService.getInstance();
   private playlistId: string = '';
 
@@ -52,6 +54,7 @@ struct PlaylistPage {
       const data = await this.api.getPlaylist(this.playlistId);
       this.playlist = data;
       this.tracks = unwrapTracks(data.tracks.items);
+      this.trackSource.reload(this.tracks);
       this.loadOffset = this.tracks.length;
       this.hasMore = data.tracks.next !== null;
     } catch (err) {
@@ -69,6 +72,7 @@ struct PlaylistPage {
       const page = await this.api.getPlaylistTracks(this.playlistId, PAGE_SIZE, this.loadOffset);
       const moreTracks = unwrapTracks(page.items);
       this.tracks = [...this.tracks, ...moreTracks];
+      this.trackSource.reload(this.tracks);
       this.loadOffset += moreTracks.length;
       this.hasMore = page.next !== null;
     } catch (err) {
@@ -140,7 +144,7 @@ struct PlaylistPage {
       }
 
       // Tracks
-      ForEach(this.tracks, (track: PlaybackTrack, index: number) => {
+      LazyForEach(this.trackSource, (track: PlaybackTrack, index: number) => {
         ListItem() {
           this.trackRow(track, index)
         }
